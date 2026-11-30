@@ -56,3 +56,36 @@ func test_long_reply_is_cut() -> void:
 
 func test_empty() -> void:
 	assert_eq(ResponseParser.parse("   ").reply, "")
+
+
+func test_emoji_is_removed() -> void:
+	var text := "Merhaba! " + String.chr(0x1F60A) + String.chr(0x2728) + " Hav " + String.chr(0x1F436) + "!"
+	var r := ResponseParser.parse(JSON.stringify({"reply": text, "action": "happy", "mood": 1}))
+	assert_eq(r.reply, "Merhaba! Hav !")
+	assert_eq(ResponseParser.strip_emoji("Çok güzel → evet"), "Çok güzel → evet", "Türkçe harfler ve ok kalmalı")
+
+
+func test_structured_body() -> void:
+	var with := OpenAICompatProvider.build_body("s", [{"role": "user", "content": "x"}], {"model": "m"}, true)
+	assert_eq(with.response_format.type, "json_schema")
+	var schema: Dictionary = with.response_format.json_schema.schema
+	assert_eq(schema.required, ["reply", "action", "mood"])
+	var without := OpenAICompatProvider.build_body("s", [], {}, false)
+	assert_false(without.has("response_format"))
+	assert_false(without.has("model"), "model boşsa gönderilmemeli")
+
+
+func test_assistant_phrases_are_removed() -> void:
+	assert_eq(ResponseParser.strip_assistant_phrases("Hav! Seni gördüm. Size nasıl yardımcı olabilirim?"), "Hav! Seni gördüm.")
+	assert_eq(ResponseParser.strip_assistant_phrases("Yay! How can I help you today?"), "Yay!")
+	assert_eq(ResponseParser.strip_assistant_phrases("Size nasıl yardımcı olabilirim?"), "",
+		"tamamen asistan kalıbıysa boş dönmeli (Pati hazır cümle söyler)")
+	assert_eq(ResponseParser.strip_assistant_phrases("Bugün parkta koştum!"), "Bugün parkta koştum!")
+
+
+func test_model_junk_is_cleaned() -> void:
+	assert_eq(ResponseParser.parse("`}<tool_call>Merhaba! `'}`'").reply, "Merhaba!")
+	assert_eq(ResponseParser.parse("`").reply, "", "yalnızca artık varsa boş")
+	assert_eq(ResponseParser.parse("'Biraz! Ateşi püskürelim. '").reply, "Biraz! Ateşi püskürelim.")
+	var cut := ResponseParser.parse('{"action": "idle", "mood": 0, "reply":"Evet, uçabiliyorum ve')
+	assert_eq(cut.reply, "Evet, uçabiliyorum ve")

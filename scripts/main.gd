@@ -75,6 +75,8 @@ func _ready() -> void:
 ##   godot --path . -- --sheet=yol.png                tüm animasyonlar yan yana
 ##   godot --path . -- --lineup=yol.png               tüm karakterler yan yana
 ##   godot --path . -- --icon=yol.png                 64x64 uygulama ikonu
+##   godot --path . -- --ai=lmstudio --ask="Merhaba!"   yapay zekâyı uçtan uca dener
+##       [--model=ad] [--url=http://...] [--max_tokens=120]  (ayarlara kaydedilmez)
 ##   ortak: [--pack=uzayli] [--scale=4]
 func _parse_dev_args() -> Dictionary:
 	var args := {}
@@ -93,6 +95,9 @@ func _handle_dev_args() -> void:
 		return
 	if _dev.has("icon"):
 		await _render_icon(str(_dev.icon))
+		return
+	if _dev.has("ask"):
+		await _ai_selftest()
 		return
 	if not _dev.has("snapshot"):
 		return
@@ -181,6 +186,45 @@ func _render_icon(path: String) -> void:
 	var err := square.save_png(path)
 	print("icon: %s (%s)" % [path, error_string(err)])
 	get_tree().quit(0 if err == OK else 1)
+
+
+## Yapay zekâ bağlantısını uçtan uca dener: bağlantı testi, model listesi ve gerçek bir sohbet.
+## Ayarlar yalnızca bellekte değişir, dosyaya kaydedilmez.
+func _ai_selftest() -> void:
+	for key in ["preset", "model", "base_url", "max_tokens"]:
+		var arg: String = "ai" if key == "preset" else ("url" if key == "base_url" else key)
+		if _dev.has(arg):
+			var v: Variant = int(_dev[arg]) if key == "max_tokens" else str(_dev[arg])
+			Settings.set_value("ai", key, v, false)
+	# Gerçek sohbet hafızasına dokunmamak için geçici bir hafıza kullan.
+	var real_memory := Brain.memory
+	Brain.memory = PetMemory.new("user://selftest_memory.json")
+	print("[ai] sağlayıcı: ", Brain.describe())
+	var t0 := Time.get_ticks_msec()
+	var test: Dictionary = await Brain.test_connection()
+	print("[ai] bağlantı testi: %s — %s (%d ms)" % ["OK" if test.ok else "HATA", test.message, Time.get_ticks_msec() - t0])
+	var models: Dictionary = await Brain.list_models()
+	print("[ai] model listesi: ", models.models if models.ok else models.error)
+	var result := {}
+	var on_reply := func(reply: String, action: String, mood: int) -> void:
+		result.merge({"ok": true, "reply": reply, "action": action, "mood": mood})
+	var on_fail := func(msg: String) -> void:
+		result.merge({"ok": false, "reply": msg})
+	Brain.reply_ready.connect(on_reply)
+	Brain.failed.connect(on_fail)
+	for question in str(_dev.ask).split("|"):
+		result.clear()
+		t0 = Time.get_ticks_msec()
+		Brain.ask(question)
+		while result.is_empty():
+			await get_tree().process_frame
+		print("[ai] soru: %s" % question)
+		print("[ai] cevap (%s, %d ms): %s | action=%s mood=%s" % [
+			"OK" if result.ok else "HATA", Time.get_ticks_msec() - t0, result.reply,
+			result.get("action", "-"), result.get("mood", "-")])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://selftest_memory.json"))
+	Brain.memory = real_memory
+	get_tree().quit(0)
 
 
 func _capture(r: Rect2i) -> Image:

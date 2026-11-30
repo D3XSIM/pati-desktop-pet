@@ -31,6 +31,8 @@ static func parse(raw: String) -> Dictionary:
 
 	var re := RegEx.create_from_string("\"reply\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 	var m := re.search(text)
+	if m == null:   # kapanmamış JSON: "reply": "... (token sınırında kesilmiş)
+		m = RegEx.create_from_string("\"reply\"\\s*:\\s*\"([^\"]*)").search(text)
 	if m:
 		result.reply = _finish(m.get_string(1).replace("\\n", " ").replace("\\\"", "\""))
 		var ra := RegEx.create_from_string("\"action\"\\s*:\\s*\"(\\w+)\"")
@@ -70,8 +72,52 @@ static func normalize_mood(value: Variant) -> int:
 	return clampi(n, -2, 2)
 
 
+## Emojileri ve benzeri sembolleri siler: konuşma balonunun yazı tipi bunları gösteremez.
+static func strip_emoji(text: String) -> String:
+	var out := ""
+	for ch in text:
+		var c := ch.unicode_at(0)
+		var is_emoji := c >= 0x1F000 or (c >= 0x2600 and c <= 0x27BF) or (c >= 0x2B00 and c <= 0x2BFF)
+		var is_joiner := c == 0xFE0F or c == 0x200D
+		if is_emoji or is_joiner:
+			continue
+		out += ch
+	return out
+
+
+## Küçük modeller kurallara rağmen asistan gibi konuşabiliyor ("Size nasıl yardımcı olabilirim?").
+## Bu kalıbı taşıyan cümleleri siler; geriye hiçbir şey kalmazsa metni olduğu gibi bırakır.
+static func strip_assistant_phrases(text: String) -> String:
+	var bad := RegEx.create_from_string(
+		"(?i)(yard[ıi]mc[ıi] olabilir|yard[ıi]m edebilir|how (can|may) i (help|assist)|i'?m an? (ai|assistant)|yapay zek[aâ] (asistan|model))")
+	var parts := RegEx.create_from_string("[^.!?…]+[.!?…]*").search_all(text)
+	var kept: Array[String] = []
+	for m in parts:
+		var sentence := m.get_string().strip_edges()
+		if not sentence.is_empty() and bad.search(sentence) == null:
+			kept.append(sentence)
+	return " ".join(kept)
+
+
+## Küçük modellerin bıraktığı artıkları siler: <tool_call> gibi etiketler, süslü parantez, backtick...
+static func clean_junk(text: String) -> String:
+	var t := RegEx.create_from_string("<[^<>]{1,24}>").sub(text, " ", true)
+	t = RegEx.create_from_string("[`{}\\[\\]|]+").sub(t, " ", true)
+	t = t.strip_edges()
+	while t.length() >= 1 and t[0] in ["'", "\"", ",", ":"]:
+		t = t.substr(1).strip_edges()
+	while t.length() >= 1 and t[t.length() - 1] in ["'", "\"", ",", ":"]:
+		t = t.substr(0, t.length() - 1).strip_edges()
+	# Hiç harf yoksa anlamlı bir cevap değildir.
+	if RegEx.create_from_string("\\p{L}").search(t) == null:
+		return ""
+	return t
+
+
 static func _finish(reply: String) -> String:
-	var r := reply.strip_edges()
+	var r := strip_assistant_phrases(clean_junk(strip_emoji(reply))).strip_edges()
+	while "  " in r:
+		r = r.replace("  ", " ")
 	if r.length() >= 2 and r.begins_with("\"") and r.ends_with("\""):
 		r = r.substr(1, r.length() - 2).strip_edges()
 	if r.length() > MAX_REPLY_LENGTH:

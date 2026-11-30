@@ -6,6 +6,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır 
 
 ### Eklendi
 
+- Gerçek bir yerel modelle (LM Studio + Qwen2.5 1.5B) test edildi. Bulunan sorunlar için:
+  - Destekleyen sunucularda cevap JSON şemasına zorlanıyor (structured output); model artık her cevapta bir hareket seçiyor.
+  - Emoji, model artıkları ve asistan kalıbı cümleler temizleniyor; anlamsız cevapta karakterin hazır cümlesi kullanılıyor.
+  - Kişilik istemi "asistan değilsin" kuralı ve örnek cevapla güçlendirildi.
+  - `--ai=<sağlayıcı> --ask="..."` geliştirici seçeneği ile yapay zekâ uçtan uca denenebiliyor.
+
 - Şeffaf, her zaman üstte pencere ve tıklama geçirgenliği (yalnızca Pati tıklanabilir).
 - Kodla çizilmiş 96×96 piksel art karakterler (kontur + hilal gölge; oturma, yürüme ve uyuma duruşları): **Kuki** (Shiba), **Pati** (kedi), **Fındık** (tilki), **Buzlu** (penguen), **Vırvır** (kurbağa), **Zıpzıp** (uzaylı).
 - 16 animasyon, açılışta el sallama.

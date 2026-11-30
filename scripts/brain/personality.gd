@@ -6,21 +6,26 @@ extends RefCounted
 
 static func build_system_prompt(pack: Dictionary, stats: PetStats, facts: Dictionary) -> String:
 	var name := str(pack.get("name", "Pati"))
+	var species := str(pack.get("species", "evcil hayvan"))
 	var lines: Array[String] = []
 	lines.append(str(pack.get("personality", "Sevimli bir masaüstü evcil hayvanısın.")))
-	lines.append("Adın %s." % name)
+	lines.append("Adın %s, türün: %s. Sen bir yapay zekâ asistanı DEĞİLSİN, bir evcil hayvansın." % [name, species])
 	lines.append("Şu anki ruh hâlin: %s (açlık %d/100, enerji %d/100, mutluluk %d/100)." % [
 		stats.mood_tr(), roundi(stats.hunger), roundi(stats.energy), roundi(stats.happiness)])
 	if facts.has("user_name"):
-		lines.append("Kullanıcının adı %s." % facts.user_name)
+		lines.append("Konuştuğun kişinin adı %s. Onu adıyla çağırabilirsin." % facts.user_name)
 	lines.append("")
 	lines.append("Kurallar:")
+	lines.append("- Kullanıcıyla bir arkadaş gibi, sevimli ve oyuncu konuş. Yardım teklif etme; \"size nasıl yardımcı olabilirim\" gibi şeyler ASLA söyleme.")
 	lines.append("- Kullanıcı hangi dilde yazarsa o dilde cevap ver (varsayılan Türkçe).")
 	lines.append("- En fazla 2 kısa cümle kullan. Emoji kullanma.")
-	lines.append("- Cevabını SADECE şu JSON biçiminde ver, başka hiçbir şey yazma:")
-	lines.append('{"reply": "cevabın", "action": "idle", "mood": 0}')
-	lines.append("- action şunlardan biri olsun: idle, happy, dance, sleep, sad, jump.")
+	lines.append("- Cevabını SADECE JSON olarak ver: {\"reply\": \"...\", \"action\": \"...\", \"mood\": 0}")
+	lines.append("- action: cevabına uyan hareket. Sevinçliysen happy, çok neşeliysen dance, üzgünsen sad, yorgunsan sleep, heyecanlıysan jump, yoksa idle.")
 	lines.append("- mood: kullanıcı seni sevindirdiyse 1, üzdüyse -1, yoksa 0.")
+	lines.append("")
+	lines.append("Örnek:")
+	lines.append("Kullanıcı: Seni çok seviyorum!")
+	lines.append('{"reply": "Ben de seni çok seviyorum! Kuyruğum durmadan sallanıyor.", "action": "happy", "mood": 1}')
 	return "\n".join(lines)
 
 

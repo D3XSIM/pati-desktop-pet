@@ -13,6 +13,35 @@ Bağlamak için: sağ tık → **Ayarlar…** → **Yapay Zekâ**.
 
 PC'yi yormamak için: işin bitince LM Studio'da modeli *Eject* et ya da sunucuyu durdur. Pati kendi başına hiçbir model açmaz.
 
+Komut satırından da yapılabilir (LM Studio'nun `lms` aracıyla):
+
+```bash
+lms get https://huggingface.co/lmstudio-community/Qwen2.5-1.5B-Instruct-GGUF
+lms server start
+lms load qwen2.5-1.5b-instruct
+# işin bitince
+lms unload --all
+lms server stop
+```
+
+### Hangi model? (gerçek testlerden)
+
+Pati, Qwen2.5 1.5B Instruct ile LM Studio üzerinden test edildi (RTX 4070 SUPER):
+
+| | Sonuç |
+|---|---|
+| Hız | Cevap başına 0,3-0,6 saniye |
+| Hareket seçimi | Çalışıyor: sevinince dans ediyor, yorgunken uyuyor (JSON şeması sayesinde) |
+| İngilizce | İyi |
+| Türkçe | Anlaşılır ama bazen tuhaf cümleler kuruyor |
+
+**Öneri:** Türkçe konuşacaksan **3-4 milyar parametreli** bir model daha doğal konuşur (ör. Qwen2.5 3B Instruct, Gemma 3 4B). 1-1.5B modeller zayıf bilgisayarlar için iyidir.
+
+Pati'nin küçük modeller için önlemleri:
+- LM Studio, llama.cpp, Ollama ve OpenAI'da cevap bir **JSON şemasına zorlanır**; böylece model her zaman bir hareket (dans, zıplama, uyku...) seçer. Sunucu desteklemezse şemasız tekrar denenir.
+- Emojiler, `<tool_call>` gibi model artıkları ve "Size nasıl yardımcı olabilirim?" gibi asistan kalıbı cümleler temizlenir.
+- Model anlamlı bir cümle kuramazsa Pati, modelin seçtiği ruh hâline uyan kendi hazır cümlesini söyler.
+
 ## 2. llama.cpp sunucusu (terminalde)
 
 ```bash
@@ -70,6 +99,12 @@ Sağlayıcıyı seç, anahtarı yapıştır, **Listele** ile modeli seç, **Kayd
 | "API anahtarı hatalı ya da eksik" | Anahtarı yeniden yapıştır. Doğru sağlayıcıyı seçtiğinden emin ol. |
 | "Model boş cevap verdi" | *Max token* değerini artır (düşünen modeller daha fazla token ister). |
 | "Zaman aşımı" | Model bilgisayarın için büyük olabilir; daha küçük bir model dene. |
+
+Bağlantıyı uygulamayı açmadan uçtan uca denemek için (ayarlara kaydedilmez):
+
+```bash
+godot --path . -- --ai=lmstudio --ask="Merhaba!|Benim adım Deniz.|Seni seviyorum!"
+```
 
 Model kurmadan test etmek için sahte sunucuyu kullanabilirsin:
 

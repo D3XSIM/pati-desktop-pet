@@ -15,10 +15,28 @@ func _headers(opts: Dictionary) -> PackedStringArray:
 	return h
 
 
-func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dictionary:
-	var base := str(opts.get("base_url", ""))
-	if base.is_empty():
-		return fail("Sunucu adresi boş. Ayarlardan adres gir.")
+## Cevabın biçimi: küçük modeller serbest bırakılınca JSON'u sık sık bozar.
+## Destekleyen sunucularda (LM Studio, llama.cpp, Ollama, OpenAI) cevap bu şemaya zorlanır.
+const REPLY_SCHEMA := {
+	"type": "json_schema",
+	"json_schema": {
+		"name": "pet_reply",
+		"strict": true,
+		"schema": {
+			"type": "object",
+			"properties": {
+				"reply": {"type": "string"},
+				"action": {"type": "string", "enum": ["idle", "happy", "dance", "sleep", "sad", "jump"]},
+				"mood": {"type": "integer", "enum": [-1, 0, 1]},
+			},
+			"required": ["reply", "action", "mood"],
+			"additionalProperties": false,
+		},
+	},
+}
+
+
+static func build_body(system: String, messages: Array, opts: Dictionary, structured: bool) -> Dictionary:
 	var msgs: Array = [{"role": "system", "content": system}]
 	msgs.append_array(messages)
 	var body := {
@@ -30,9 +48,24 @@ func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dic
 	var model := str(opts.get("model", ""))
 	if not model.is_empty():
 		body["model"] = model   # yerel sunucular boş bırakılınca yüklü modeli kullanır
+	if structured:
+		body["response_format"] = REPLY_SCHEMA
+	return body
+
+
+func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dictionary:
+	var base := str(opts.get("base_url", ""))
+	if base.is_empty():
+		return fail("Sunucu adresi boş. Ayarlardan adres gir.")
+	var structured := bool(opts.get("structured", false))
+	var url := join_url(base, "chat/completions")
+	var timeout := float(opts.get("timeout", 30))
 	var res: Dictionary = await brain.request_json(
-		HTTPClient.METHOD_POST, join_url(base, "chat/completions"), _headers(opts), body,
-		float(opts.get("timeout", 30)))
+		HTTPClient.METHOD_POST, url, _headers(opts), build_body(system, messages, opts, structured), timeout)
+	# Sunucu şemalı cevabı desteklemiyorsa (400/422) şemasız tekrar dene.
+	if not res.ok and structured and int(res.get("code", 0)) in [400, 422]:
+		res = await brain.request_json(
+			HTTPClient.METHOD_POST, url, _headers(opts), build_body(system, messages, opts, false), timeout)
 	if not res.ok:
 		return fail(error_from_response(res), int(res.get("code", 0)))
 	var data: Variant = res.get("data")

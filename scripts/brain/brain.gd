@@ -78,6 +78,7 @@ func build_opts() -> Dictionary:
 		"max_tokens": int(Settings.ai("max_tokens")),
 		"timeout": float(Settings.ai("timeout")),
 		"command": str(Settings.ai("command")),
+		"structured": bool(p.get("structured", false)),
 	}
 
 
@@ -165,8 +166,12 @@ func _complete(user_text: String) -> Dictionary:
 		return {}
 	var parsed := ResponseParser.parse(res.text)
 	if parsed.reply.is_empty():
-		failed.emit("Model anlaşılır bir cevap vermedi.")
-		return {}
+		# Model anlamlı bir cümle kuramadıysa, seçtiği ruh hâline uyan hazır bir cümle söyle.
+		var canned := _canned(canned_category(parsed.action, parsed.mood), "")
+		if canned.is_empty():
+			failed.emit("Model anlaşılır bir cevap vermedi.")
+			return {}
+		parsed.reply = canned
 	return parsed
 
 
@@ -192,6 +197,16 @@ func friendly_error(res: Dictionary, opts: Dictionary) -> String:
 	if code != 0 and not detail.is_empty() and detail != msg:
 		msg += " (" + detail.left(120) + ")"
 	return msg
+
+
+static func canned_category(action: String, mood: int) -> String:
+	if action == "sleep":
+		return "sleepy"
+	if mood < 0 or action == "sad":
+		return "sad"
+	if mood > 0 or action in ["happy", "dance", "jump"]:
+		return "happy"
+	return "poke"
 
 
 func _canned(category: String, fallback: String) -> String:
