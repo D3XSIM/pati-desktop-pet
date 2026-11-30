@@ -6,12 +6,19 @@ extends Node2D
 ## yalnızca Pati'nin (ve balonun) üstü tıklanabilir; ekranın geri kalanı alttaki
 ## programlara geçer. Windows'ta bu bölge aynı zamanda pencerenin görünen kısmıdır.
 
-enum MenuId { FEED, PET, PLAY, SLEEP, CHAT, STATUS, MODE, SETTINGS, HIDE, QUIT }
+enum MenuId { FEED, PET, PLAY, SLEEP, CHAT, STATUS, MODE, SETTINGS, HIDE, QUIT, HISTORY, TASKS }
 
 const STATS_TICK_SECONDS := 1.0
 
 var pet: Pet
 var bubble: SpeechBubble
+var chat_input: ChatInput
+var reactor: ActivityReactor
+var draft_win: EmailDraftWindow
+var tasks_win: TasksWindow
+var _task_queue: Array[Dictionary] = []   # yapay zekâ meşgulken bekleyen görevler
+var _task_retry := 0.0
+var _last_rub_phrase := -INF
 var menu: PopupMenu
 var chat: ChatWindow
 var settings_win: SettingsWindow
@@ -30,6 +37,7 @@ var _dev := {}   # geliştirici seçenekleri (komut satırından, kaydedilmez)
 func _ready() -> void:
 	_setup_window()
 	_dev = _parse_dev_args()
+	_apply_dev_ai()
 	pack = PackLoader.load_pack(str(_dev.get("pack", Settings.g("pack"))))
 	if pack.is_empty():
 		OS.alert("Pati paketi yüklenemedi. Kurulum bozulmuş olabilir.", "Pati")
@@ -53,12 +61,44 @@ func _ready() -> void:
 	add_child(chat)
 	settings_win = SettingsWindow.new()
 	add_child(settings_win)
+	chat_input = ChatInput.new()
+	add_child(chat_input)
+	chat_input.submitted.connect(_on_input_submitted)
+	get_window().focus_exited.connect(func() -> void:
+		# Başka bir yere tıklanınca boş kutuyu kapat (yazı varsa bekle).
+		if chat_input.visible and chat_input.is_empty() and not Brain.busy:
+			chat_input.close())
 	_build_menu()
 	_build_tray()
 
 	Brain.thinking_started.connect(_on_brain_thinking)
 	Brain.reply_ready.connect(_on_brain_reply)
 	Brain.failed.connect(_on_brain_failed)
+	Brain.reminder_due.connect(_on_reminder_due)
+	draft_win = EmailDraftWindow.new()
+	add_child(draft_win)
+	draft_win.sent.connect(func(to: String) -> void:
+		pet.say("E-postanı gönderdim: %s" % to, 5.0)
+		pet.emote("happy", 2.0))
+	Brain.email_draft.connect(func(to: String, subject: String, body: String) -> void: draft_win.open(to, subject, body))
+	tasks_win = TasksWindow.new()
+	add_child(tasks_win)
+	tasks_win.run_now.connect(_run_task)
+	Brain.task_due.connect(_run_task)
+	Brain.email_new.connect(func(from: String, subject: String) -> void:
+		if _hidden or chat_input.visible:
+			return
+		pet.say("Yeni e-postan var! %s: %s" % [from, subject], 8.0)
+		pet.emote("surprised", 2.0))
+	reactor = ActivityReactor.new()
+	reactor.pet = pet
+	reactor.can_talk = func() -> bool: return not bubble.visible and not chat_input.visible and not Brain.busy and not _hidden
+	add_child(reactor)
+	reactor.set_enabled((bool(Settings.g("sense_screen")) and not _dev.has("snapshot") and not _dev.has("ai")) or _dev.has("sense"))
+	if _dev.has("sense"):   # --sense=saniye: algılanan etkinlikleri (yalnızca türünü) yazdır ve çık
+		reactor.watcher.sampled.connect(func(_s: Dictionary) -> void: print("[sense] örnek alındı, etkinlik: ", reactor.current()))
+		get_tree().create_timer(float(_dev.sense)).timeout.connect(func() -> void: get_tree().quit(0))
+	get_window().mouse_exited.connect(func() -> void: pet.set_hover(false))
 	Settings.changed.connect(_on_setting_changed)
 
 	_chatter_timer = randf_range(240.0, 480.0)
@@ -71,7 +111,7 @@ func _ready() -> void:
 
 ## Geliştirici seçenekleri (README görselleri, animasyon kontrolü ve CI duman testi için).
 ## Ayarları değiştirmez.
-##   godot --path . -- --snapshot=yol.png [--say="Merhaba"] [--anim=dance] [--wait=1.5]
+##   godot --path . -- --snapshot=yol.png [--say="Merhaba"] [--anim=dance] [--wait=1.5] [--input="yazı"]
 ##   godot --path . -- --sheet=yol.png                tüm animasyonlar yan yana
 ##   godot --path . -- --lineup=yol.png               tüm karakterler yan yana
 ##   godot --path . -- --icon=yol.png                 64x64 uygulama ikonu
@@ -104,15 +144,45 @@ func _handle_dev_args() -> void:
 	await get_tree().create_timer(1.6).timeout   # açılış selamı geçsin
 	if _dev.has("anim"):
 		pet.emote(str(_dev.anim), -1.0)
+	if _dev.has("input"):
+		_toggle_chat_input()
+		chat_input.set_text(str(_dev.input))
+	if _dev.has("send"):
+		await _type_and_send(str(_dev.send))
 	if _dev.has("say"):
 		pet.say(str(_dev.say), 30.0)
 	await get_tree().create_timer(float(_dev.get("wait", "1.5"))).timeout
 	var r := pet.get_rect().grow(8)
 	if bubble.visible:
 		r = r.merge(bubble.get_bubble_rect().grow(8))
+	if chat_input.visible:
+		r = r.merge(chat_input.get_rect().grow(8))
 	var err := (await _capture(Rect2i(r))).save_png(str(_dev.snapshot))
 	print("snapshot: %s (%s)" % [_dev.snapshot, error_string(err)])
 	get_tree().quit(0 if err == OK else 1)
+
+
+## Karaktere tıklamış gibi yazı kutusunu açar, metni Godot içinde tuş tuş yazar, Enter'a basar
+## ve cevap balonda görünene kadar bekler. (Gerçek klavye kullanılmaz.)
+func _type_and_send(text: String) -> void:
+	_on_pet_interacted("poke")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for ch in text:
+		var ev := InputEventKey.new()
+		ev.pressed = true
+		ev.unicode = ch.unicode_at(0)
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+	var enter := InputEventKey.new()
+	enter.pressed = true
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	Input.parse_input_event(enter)
+	var t0 := Time.get_ticks_msec()
+	while (Brain.busy or not bubble.visible or bubble.get_text() == "…") and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	print("[ui] gönderildi: %s → balon: %s (%d ms)" % [text, bubble.get_text(), Time.get_ticks_msec() - t0])
 
 
 ## Her animasyonu sırayla oynatır, görüntüsünü alır ve tek bir PNG'de yan yana dizer.
@@ -190,15 +260,34 @@ func _render_icon(path: String) -> void:
 
 ## Yapay zekâ bağlantısını uçtan uca dener: bağlantı testi, model listesi ve gerçek bir sohbet.
 ## Ayarlar yalnızca bellekte değişir, dosyaya kaydedilmez.
-func _ai_selftest() -> void:
+## --ai/--model/--url/--max_tokens: yapay zekâ ayarlarını yalnızca bellekte değiştirir.
+## --memory=dosya.json: hafızayı örnek bir dosyadan başlatır; --context: modele giden hafızayı yazdırır.
+## Bu durumda gerçek sohbet hafızasına dokunmamak için geçici bir hafıza kullanılır.
+func _apply_dev_ai() -> void:
+	if not _dev.has("ai"):
+		return
 	for key in ["preset", "model", "base_url", "max_tokens"]:
 		var arg: String = "ai" if key == "preset" else ("url" if key == "base_url" else key)
 		if _dev.has(arg):
 			var v: Variant = int(_dev[arg]) if key == "max_tokens" else str(_dev[arg])
 			Settings.set_value("ai", key, v, false)
-	# Gerçek sohbet hafızasına dokunmamak için geçici bir hafıza kullan.
-	var real_memory := Brain.memory
 	Brain.memory = PetMemory.new("user://selftest_memory.json")
+	if _dev.has("memory"):   # --memory=dosya.json: hafızayı bu dosyadan başlat (dosyanın kendisi değişmez)
+		var seeded := PetMemory.new(str(_dev.memory))
+		seeded.load_memory()
+		seeded.path = "user://selftest_memory.json"
+		Brain.memory = seeded
+	Brain.reminders = Reminders.new("user://selftest_reminders.json")
+	Brain.tasks = TaskScheduler.new("user://selftest_tasks.json")
+	Brain.tool_used.connect(func(tool: String, summary: String) -> void: print("[ai] araç: %s → %s" % [tool, summary]))
+	Brain.email_draft.connect(func(to: String, subject: String, body: String) -> void:
+		print("[ai] taslak: kime=%s | konu=%s | metin=%s" % [to, subject, body.replace("\n", " / ").left(220)]))
+	tree_exiting.connect(func() -> void:
+		for f in ["user://selftest_memory.json", "user://selftest_reminders.json", "user://selftest_tasks.json"]:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(f)))
+
+
+func _ai_selftest() -> void:
 	print("[ai] sağlayıcı: ", Brain.describe())
 	var t0 := Time.get_ticks_msec()
 	var test: Dictionary = await Brain.test_connection()
@@ -215,15 +304,18 @@ func _ai_selftest() -> void:
 	for question in str(_dev.ask).split("|"):
 		result.clear()
 		t0 = Time.get_ticks_msec()
+		var ctx := Brain.memory.build_context(question) if _dev.has("context") else ""
 		Brain.ask(question)
 		while result.is_empty():
 			await get_tree().process_frame
 		print("[ai] soru: %s" % question)
+		if _dev.has("context"):
+			print("[ai] hafıza bağlamı:%s" % ctx.replace("
+", "
+    "))
 		print("[ai] cevap (%s, %d ms): %s | action=%s mood=%s" % [
 			"OK" if result.ok else "HATA", Time.get_ticks_msec() - t0, result.reply,
 			result.get("action", "-"), result.get("mood", "-")])
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://selftest_memory.json"))
-	Brain.memory = real_memory
 	get_tree().quit(0)
 
 
@@ -256,8 +348,9 @@ func _process(delta: float) -> void:
 	if pet == null:
 		return
 	if bubble.visible:
-		bubble.follow(pet.get_rect(), area, pet.scale_factor)
+		bubble.follow(_speaker_rect(), area)
 	_update_mouse_region()
+	_retry_queued_tasks(delta)
 
 	_stats_timer += delta
 	if _stats_timer >= STATS_TICK_SECONDS:
@@ -282,6 +375,8 @@ func _update_mouse_region() -> void:
 		var r := pet.get_rect().grow(2)
 		if bubble.visible:
 			r = r.merge(bubble.get_bubble_rect().grow(2))
+		if chat_input.visible:
+			r = r.merge(chat_input.get_rect().grow(2))
 		r = Rect2(r.position.floor(), r.size.ceil())
 		region = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 	if region != _last_region:
@@ -299,6 +394,8 @@ func _build_menu() -> void:
 	menu.add_item("Uyut", MenuId.SLEEP)
 	menu.add_separator()
 	menu.add_item("Konuş…", MenuId.CHAT)
+	menu.add_item("Sohbet geçmişi…", MenuId.HISTORY)
+	menu.add_item("Görevler…", MenuId.TASKS)
 	menu.add_item("Nasılsın?", MenuId.STATUS)
 	menu.add_separator()
 	menu.add_check_item("Maskot modu (köşede dur)", MenuId.MODE)
@@ -343,7 +440,12 @@ func _on_menu(id: int) -> void:
 				pet.machine.change("sleep")
 				pet.say_phrase("sleepy")
 		MenuId.CHAT:
+			if not chat_input.visible:
+				_toggle_chat_input()
+		MenuId.HISTORY:
 			chat.open()
+		MenuId.TASKS:
+			tasks_win.open()
 		MenuId.STATUS:
 			pet.say("Açlık %d · Enerji %d · Mutluluk %d\nRuh hâlim: %s." % [
 				roundi(stats.hunger), roundi(stats.energy), roundi(stats.happiness), stats.mood_tr()], 5.0)
@@ -397,19 +499,52 @@ func _on_pet_said(text: String, duration: float) -> void:
 	if _hidden:
 		return
 	bubble.show_text(text, duration)
-	bubble.follow(pet.get_rect(), area, pet.scale_factor)
+	bubble.follow(_speaker_rect(), area)
+
+
+## Balonun hizalanacağı alan: karakter, yazı kutusu açıksa kutu da dahil.
+func _speaker_rect() -> Rect2:
+	var r := pet.get_rect()
+	if chat_input.visible:
+		r = r.merge(chat_input.follow(pet.get_rect(), area))
+	return r
+
+
+func _toggle_chat_input() -> void:
+	if chat_input.visible:
+		chat_input.close()
+		return
+	bubble.hide_bubble()
+	chat_input.open("%s ile konuş…" % str(pack.get("name", "Pati")))
+	chat_input.follow(pet.get_rect(), area)
+	if pet.machine.current_name == "idle":
+		pet.emote("look", 1.0)
+
+
+func _on_input_submitted(text: String) -> void:
+	chat.add_user(text)       # sohbet geçmişi penceresinde de görünsün
+	chat_input.set_busy(true)
+	Brain.ask(text)
 
 
 func _on_pet_interacted(kind: String) -> void:
 	match kind:
 		"poke":
-			pet.emote("happy", 1.2)
-			pet.say_phrase("poke")
+			# Codex maskotu gibi: tıklayınca yazı kutusu açılır/kapanır.
+			_toggle_chat_input()
 		"petted":
 			SaveManager.stats.pet()
 			pet.emote("happy", 2.0)
 			pet.say_phrase("petted")
 			Brain.react_to_event("petted")
+		"rubbed":
+			# Fareyle sevildi: kalpler, mutluluk; arada bir de bir şey söyler.
+			SaveManager.stats.pet()
+			pet.emote("love", 2.2)
+			var t := Time.get_ticks_msec() / 1000.0
+			if t - _last_rub_phrase > 20.0 and not bubble.visible and not chat_input.visible:
+				_last_rub_phrase = t
+				pet.say_phrase("petted")
 		"thrown":
 			pet.say_phrase("thrown")
 		"woke":
@@ -447,16 +582,76 @@ func _on_brain_thinking() -> void:
 
 
 func _on_brain_reply(reply: String, action: String, mood: int) -> void:
+	chat_input.set_busy(false)
 	SaveManager.stats.change_happiness(mood * 5.0)
 	var duration := clampf(2.5 + reply.length() * 0.06, 2.5, 9.0)
 	pet.say(reply, duration)
 	if action in ["idle", "talk"]:
 		pet.emote("talk", minf(duration, 3.0))
+	elif action in ["sad", "sleepy", "love"]:
+		pet.emote(action, clampf(duration, 3.5, 6.0))   # duygusal anlar biraz daha uzun sürsün
 	else:
 		pet.emote(action, 2.5)
 
 
+## Zamanı gelen tekrar eden görevi yapar. Yapay zekâ meşgulse görev kuyruğa alınır.
+func _run_task(task: Dictionary) -> void:
+	var p: Dictionary = task.get("params", {})
+	match str(task.action):
+		"remind":
+			_on_reminder_due(str(p.get("message", "")))
+		"check_email":
+			if Brain.busy:
+				_task_queue.append(task)
+				return
+			var c: Dictionary = await PetTools.check_email(Brain)
+			chat.add_system("Görev: " + str(c.summary))
+			if not _hidden:
+				pet.say(str(c.summary), 10.0)
+				pet.emote("surprised" if int(c.total) > 0 else "happy", 2.0)
+		"draft_email":
+			if Brain.busy:
+				_task_queue.append(task)
+				return
+			var mail: Dictionary = {"subject": str(p.get("subject", "")), "body": str(p.get("body", ""))}
+			if str(mail.body).is_empty() and not str(p.get("prompt", "")).is_empty():
+				pet.emote("think", -1.0)
+				mail = await Brain.compose_email(str(p.prompt))
+				pet.machine.change("idle")
+			draft_win.open(str(p.get("to", "")), str(mail.subject), str(mail.body))
+			pet.say("Görev zamanı: e-posta taslağını hazırladım, kontrol eder misin?", 8.0)
+		"ask":
+			if not Brain.is_enabled():
+				return
+			if Brain.busy or chat_input.visible:
+				_task_queue.append(task)
+				return
+			Brain.ask(str(p.get("prompt", "")), true)
+
+
+func _retry_queued_tasks(delta: float) -> void:
+	if _task_queue.is_empty():
+		return
+	_task_retry -= delta
+	if _task_retry > 0.0 or Brain.busy or chat_input.visible:
+		return
+	_task_retry = 5.0
+	_run_task(_task_queue.pop_front())
+
+
+## Hatırlatıcının zamanı geldi: Pati gizliyse görünür, zıplar ve söyler.
+func _on_reminder_due(message: String) -> void:
+	if _hidden:
+		_set_hidden(false)
+	if chat_input.visible and chat_input.is_empty():
+		chat_input.close()
+	pet.say("Hatırlatma: %s!" % message.strip_edges().trim_suffix(".").trim_suffix("!"), 20.0)
+	pet.emote("jump")
+	chat.add_system("Hatırlatma: " + message)
+
+
 func _on_brain_failed(message: String) -> void:
+	chat_input.set_busy(false)
 	if pet.machine.current_name == "emote":
 		pet.machine.change("idle")
 	pet.say(message, 6.0)
@@ -479,6 +674,8 @@ func _on_setting_changed(section: String, key: String) -> void:
 		"mode", "corner":
 			if pet.is_mascot_mode() and pet.is_on_floor():
 				pet.machine.change("walk", {"target_x": pet.home_position().x})
+		"sense_screen":
+			reactor.set_enabled(bool(Settings.g("sense_screen")))
 		"always_on_top":
 			get_window().always_on_top = bool(Settings.g("always_on_top"))
 			Taskbar.hide_window(get_window())   # Godot pencere stilini yeniledi, tekrar gizle

@@ -12,7 +12,7 @@ var _blinking := false
 func enter(_data: Dictionary) -> void:
 	pet.velocity = Vector2.ZERO
 	_time_left = pet.rng.randf_range(5.0, 12.0) if pet.is_mascot_mode() else pet.rng.randf_range(2.0, 6.0)
-	_blink_in = pet.rng.randf_range(1.5, 4.0)
+	_blink_in = pet.rng.randf_range(4.0, 9.0)
 	_blinking = false
 	pet.play(&"idle")
 
@@ -36,7 +36,7 @@ func update(delta: float) -> void:
 func on_animation_finished(anim: StringName) -> void:
 	if anim == &"blink":
 		_blinking = false
-		_blink_in = pet.rng.randf_range(2.0, 5.0)
+		_blink_in = pet.rng.randf_range(4.0, 9.0)
 		pet.play(&"idle")
 
 

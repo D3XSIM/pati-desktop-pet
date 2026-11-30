@@ -9,8 +9,60 @@
 	"anchor": [48, 91],
 	"shadow": true,
 	"icon": true,
-	"_aciklama": "Pozlar bu klasördeki PNG'lerdir (gerçek piksel boyutunda). Her animasyon, pozlardan kare listesidir. Kare seçenekleri: dy (yukarı/aşağı kaydırma), dx (sağa/sola), breath (nefes: gövde 1 piksel çöker), fx (zzz | hearts | notes | dots | spark) ve fx_frame. Değiştirince: python tools/build_art_packs.py",
+	"_aciklama": "Pozlar bu klasördeki PNG'lerdir (gerçek piksel boyutunda). Her animasyon, pozlardan kare listesidir. Kare seçenekleri: dy (yukarı/aşağı kaydırma), dx (sağa/sola), breath (nefes: gövde 1 piksel çöker), fx (zzz | hearts | notes | dots | spark | rain | bang), headphones (kulaklık) ve fx_frame. Değiştirince: python tools/build_art_packs.py",
 	"animations": {
+		"read": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "gozluklu" },
+				{ "pose": "gozluklu" },
+				{ "pose": "gozluklu", "breath": true },
+				{ "pose": "gozluklu" },
+				{ "pose": "gozluklu" },
+				{ "pose": "gozluklu", "breath": true }
+			]
+		},
+		"listen": {
+			"fps": 3,
+			"loop": true,
+			"frames": [
+				{ "pose": "oturuyor", "headphones": true, "fx": "notes", "fx_frame": 0 },
+				{ "pose": "oturuyor", "headphones": true, "dy": -1, "fx": "notes", "fx_frame": 1 },
+				{ "pose": "oturuyor", "headphones": true, "breath": true, "fx": "notes", "fx_frame": 2 },
+				{ "pose": "oturuyor", "headphones": true, "dy": -1, "fx": "notes", "fx_frame": 3 }
+			]
+		},
+		"sad": {
+			"fps": 3,
+			"loop": true,
+			"frames": [
+				{ "pose": "utangac", "fx": "rain", "fx_frame": 0 },
+				{ "pose": "utangac", "breath": true, "fx": "rain", "fx_frame": 1 },
+				{ "pose": "utangac", "fx": "rain", "fx_frame": 2 },
+				{ "pose": "utangac", "breath": true, "fx": "rain", "fx_frame": 3 }
+			]
+		},
+		"love": {
+			"fps": 4,
+			"loop": true,
+			"frames": [
+				{ "pose": "utangac", "fx": "hearts", "fx_frame": 0 },
+				{ "pose": "utangac", "fx": "hearts", "fx_frame": 1 },
+				{ "pose": "utangac", "breath": true, "fx": "hearts", "fx_frame": 2 },
+				{ "pose": "utangac", "fx": "hearts", "fx_frame": 3 }
+			]
+		},
+		"surprised": {
+			"fps": 6,
+			"loop": true,
+			"frames": [
+				{ "pose": "saskin", "fx": "bang", "fx_frame": 0 },
+				{ "pose": "saskin", "dy": -3, "fx": "bang", "fx_frame": 1 },
+				{ "pose": "saskin", "dy": -2, "fx": "bang", "fx_frame": 0 },
+				{ "pose": "saskin", "fx": "bang", "fx_frame": 1 }
+			]
+		},
 		"idle": {
 			"fps": 2,
 			"loop": true,
@@ -114,13 +166,13 @@
 			]
 		},
 		"dance": {
-			"fps": 5,
+			"fps": 6,
 			"loop": true,
 			"frames": [
-				{ "pose": "seviniyor", "fx": "notes", "fx_frame": 0 },
-				{ "pose": "oyun_daveti", "fx": "notes", "fx_frame": 1 },
-				{ "pose": "seviniyor", "dy": -3, "fx": "notes", "fx_frame": 2 },
-				{ "pose": "kosuyor", "dy": -2, "fx": "notes", "fx_frame": 3 }
+				{ "pose": "oturuyor", "headphones": true, "dx": -1, "fx": "notes", "fx_frame": 0 },
+				{ "pose": "oturuyor", "headphones": true, "dy": -2, "fx": "notes", "fx_frame": 1 },
+				{ "pose": "oturuyor", "headphones": true, "dx": 1, "fx": "notes", "fx_frame": 2 },
+				{ "pose": "oturuyor", "headphones": true, "dy": -2, "fx": "notes", "fx_frame": 3 }
 			]
 		},
 		"think": {

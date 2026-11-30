@@ -18,6 +18,7 @@ const DEFAULTS := {
 		"outline": false,        # yalnızca 3D paketler: koyu kontur
 		"always_on_top": true,
 		"autostart": false,
+		"sense_screen": true,    # ekranı anla: müzik, okuma, kod, uzaklaşma (yalnızca Windows, yalnızca bellekte)
 	},
 	"ai": {
 		"preset": "none",        # provider_presets.gd içindeki kimlik
@@ -27,7 +28,19 @@ const DEFAULTS := {
 		"max_tokens": 120,
 		"timeout": 30,
 		"spontaneous": false,    # olaylara kendiliğinden yorum (varsayılan kapalı = PC yorulmaz)
+		"tools": true,           # saat, hatırlatıcı, hesap makinesi, hafızada arama (tool calling)
+		"web_search": "wikipedia",   # web_search.gd: wikipedia | brave | searxng | claude | off
+		"searxng_url": "",
+		"screen_look": true,     # "ekranıma bak" deyince ekran görüntüsünü modele göster (yalnızca istenince)
 		"cloud_warning_ok": false,
+	},
+	"email": {
+		"address": "",           # şifre (uygulama şifresi) secrets.cfg içinde şifreli durur
+		"imap_host": "",         # boşsa adresin alan adından bulunur (Gmail, Yandex, Yahoo, iCloud)
+		"imap_port": 993,
+		"smtp_host": "",
+		"smtp_port": 465,
+		"notify": false,         # yeni e-posta gelince haber ver (10 dakikada bir bakar)
 	},
 }
 

@@ -4,7 +4,7 @@
     python tools/generate_ui.py           assets/ui/*.png dosyalarını yazar
     python tools/generate_ui.py --check   CI: dosyalar piksel piksel güncel mi?
 
-Karakterler artık 3D voxel modellerdir: bkz. tools/build_packs.py
+Balon tasarımı proje sahibinin çiziminden alınmıştır (kontur, krem iç, lila gölge, kancalı kuyruk).
 """
 from __future__ import annotations
 
@@ -14,9 +14,73 @@ import sys
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUTLINE = (43, 29, 46, 255)
-FILL = (255, 250, 240, 255)
-CLEAR = (0, 0, 0, 0)
+# Renkler ve şekil, kullanıcının çizdiği balon tasarımından alındı.
+COLORS = {
+    "O": (50, 22, 50, 255),       # kontur
+    "c": (255, 245, 224, 255),    # krem iç
+    "h": (255, 255, 252, 255),    # üstteki parlak çizgi
+    "l": (226, 190, 230, 255),    # alttaki lila gölge
+    "p": (255, 150, 178, 255),    # pati imlecinin pembe yastıkları
+    ".": (0, 0, 0, 0),
+}
+SCALE = 2         # karakterlerle aynı piksel boyutu: 1 çizim pikseli = 2 ekran pikseli
+MARGIN = 5        # 9-slice kenar payı (çizim pikseli); SpeechBubble ile aynı olmalı
+
+# Balonun sol yarısı; her satır kendi aynasıyla tamamlanır (16x12).
+# 5. sütundan sonrası her satırda tekdüze olduğu için ortası sorunsuz esner.
+BUBBLE_LEFT = [
+    ".....OOO",
+    "..OOOhhh",
+    "..Ohhccc",
+    ".OOccccc",
+    ".Ohccccc",
+    ".Occcccc",
+    ".Occcccc",
+    ".Olccccc",
+    ".OOllccc",
+    "..Olllll",
+    "..OOOlll",
+    ".....OOO",
+]
+# Yazı kutusu (kuyruksuz): kullanıcının tasarımından birebir alındı, 1 çizim pikseli = 1 ekran pikseli.
+# 9-slice kenar payları: sol/sağ 10, üst 10, alt 12.
+INPUT_BOX = [
+    "........OOOOOO........",
+    "........OOOOOO........",
+    "...OOOOOOOhhOOOOOOO...",
+    "...OOOOOOhhhhOOOOOO...",
+    "...OOhhhhhcchhhhhOO...",
+    "...OOhhhhcccchhhhOO...",
+    "OOOOOccccccccccccOOOOO",
+    "OOOOhcccccccccccchOOOO",
+    "OOhhhcccccccccccchhhOO",
+    "OOhhcccccccccccccchhOO",
+    "OOccccccccccccccccccOO",
+    "OOccccccccccccccccccOO",
+    "OOllccccccccccccccllOO",
+    "OOlllcccccccccccclllOO",
+    "OOlllcccccccccccclllOO",
+    "OOOOlcccccccccccclOOOO",
+    "OOOOOllllccccllllOOOOO",
+    "...OOlllllcclllllOO...",
+    "...OOllllllllllllOO...",
+    "...OOOOOOllllOOOOOO...",
+    "...OOOOOOOllOOOOOOO...",
+    "........OOOOOO........",
+    "........OOOOOO........",
+]
+
+# Kuyruk: ilk iki satır balonun lila bandını "açar", üçüncü satır balonun kontur satırına oturur.
+TAIL = [
+    ".cccccc..",
+    "..ccccc..",
+    "OllccccO.",
+    "OOllcclO.",
+    ".OOllllO.",
+    "..OOOOlO.",
+    ".....OOOO",
+    "........O",
+]
 
 
 def encode_png(width: int, height: int, rows: list[bytes]) -> tuple[bytes, bytes]:
@@ -46,30 +110,48 @@ def decode_pixels(path: str) -> bytes | None:
     return zlib.decompress(idat)
 
 
-def bubble() -> tuple[int, int, list[bytes]]:
-    """12x12, 1 px kontur, köşeleri yuvarlatılmış (9-slice için)."""
-    size = 12
+# Karakterin üstüne gelince görünen pati imleci (fareyle sevmek için).
+PAW = [
+    "....OO..OO....",
+    "...OppOOppO...",
+    "...OppOOppO...",
+    ".OO.OO..OO.OO.",
+    "OppO......OppO",
+    "OppO.OOOO.OppO",
+    ".OO.OppppO.OO.",
+    "...OpphhppO...",
+    "..OpphhppppO..",
+    "..OppppppppO..",
+    "..OppppppppO..",
+    "...OppOOppO...",
+    "....OO..OO....",
+]
+
+
+def scaled(art: list[str]) -> tuple[int, int, list[bytes]]:
     rows = []
-    for y in range(size):
-        row = bytearray()
-        for x in range(size):
-            ex, ey = min(x, size - 1 - x), min(y, size - 1 - y)
-            if ex + ey < 2:
-                px = OUTLINE if (ex == 1 and ey == 1) else CLEAR
-            elif ex == 0 or ey == 0:
-                px = OUTLINE
-            else:
-                px = FILL
-            row += bytes(px)
-        rows.append(bytes(row))
-    return size, size, rows
+    for line in art:
+        row = b"".join(bytes(COLORS[ch]) * SCALE for ch in line)
+        rows.extend([row] * SCALE)
+    return len(art[0]) * SCALE, len(art) * SCALE, rows
+
+
+def bubble() -> tuple[int, int, list[bytes]]:
+    """9-slice balon: sol yarı + aynası."""
+    return scaled([left + left[::-1] for left in BUBBLE_LEFT])
 
 
 def tail() -> tuple[int, int, list[bytes]]:
-    """8x5, aşağı bakan üçgen; üst satır balonla birleşir."""
-    art = ["ownnnnwo", ".owwwwo.", "..owwo..", "...oo...", "........"]
-    colors = {"o": OUTLINE, "w": FILL, "n": FILL, ".": CLEAR}
-    return 8, 5, [b"".join(bytes(colors[c]) for c in line) for line in art]
+    return scaled(TAIL)
+
+
+def input_box() -> tuple[int, int, list[bytes]]:
+    rows = [b"".join(bytes(COLORS[ch]) for ch in line) for line in INPUT_BOX]
+    return len(INPUT_BOX[0]), len(INPUT_BOX), rows
+
+
+def paw() -> tuple[int, int, list[bytes]]:
+    return scaled(PAW)
 
 
 def main() -> None:
@@ -77,7 +159,7 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8")
     check = "--check" in sys.argv
     stale = []
-    for name, fn in (("bubble.png", bubble), ("bubble_tail.png", tail)):
+    for name, fn in (("bubble.png", bubble), ("bubble_tail.png", tail), ("input.png", input_box), ("cursor_paw.png", paw)):
         path = os.path.join(ROOT, "assets", "ui", name)
         w, h, rows = fn()
         png, raw = encode_png(w, h, rows)

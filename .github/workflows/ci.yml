@@ -36,9 +36,10 @@ jobs:
       - name: Projeyi içe aktar
         run: timeout 300 ./godot --headless --path . --import || true
 
-      - name: Sahte LLM sunucusunu başlat
+      - name: Sahte LLM ve e-posta sunucularını başlat
         run: |
           python tools/mock_llm_server.py &
+          python tools/mock_mail_server.py &
           sleep 1
 
       - name: Testleri çalıştır

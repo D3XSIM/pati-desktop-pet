@@ -46,17 +46,38 @@ static func supports_fallback(model: String) -> bool:
 
 
 ## Claude, mesajların user/assistant sırasıyla gelmesini ve user ile başlamasını ister.
+## İçeriği blok dizisi olan mesajlar (araç çağrısı / araç sonucu) olduğu gibi korunur.
 static func normalize_messages(messages: Array) -> Array:
 	var out: Array = []
 	for m in messages:
 		var role := "assistant" if m.role == "assistant" else "user"
 		if out.is_empty() and role != "user":
 			continue
-		if not out.is_empty() and out.back().role == role:
+		var blocks := typeof(m.content) == TYPE_ARRAY
+		if not blocks and not out.is_empty() and out.back().role == role and typeof(out.back().content) == TYPE_STRING:
 			out.back().content += "\n" + str(m.content)
 		else:
-			out.append({"role": role, "content": str(m.content)})
+			out.append({"role": role, "content": m.content if blocks else str(m.content)})
 	return out
+
+
+func supports_tools() -> bool:
+	return true
+
+
+func image_content(text: String, jpeg_base64: String) -> Variant:
+	return [
+		{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": jpeg_base64}},
+		{"type": "text", "text": text},
+	]
+
+
+## Tüm araç sonuçları tek bir user mesajında döner (paralel çağrılar için gerekli).
+func tool_result_messages(calls: Array, results: Array) -> Array:
+	var blocks: Array = []
+	for i in calls.size():
+		blocks.append({"type": "tool_result", "tool_use_id": calls[i].id, "content": str(results[i])})
+	return [{"role": "user", "content": blocks}]
 
 
 func build_body(system: String, messages: Array, opts: Dictionary) -> Dictionary:
@@ -73,18 +94,43 @@ func build_body(system: String, messages: Array, opts: Dictionary) -> Dictionary
 		body["output_config"] = {"effort": "low"}
 	if supports_fallback(model):
 		body["fallbacks"] = "default"
+	var defs: Array = []
+	for t in opts.get("tools", []):
+		defs.append({"name": t.name, "description": t.description, "input_schema": t.parameters})
+	if bool(opts.get("web_search_native", false)):
+		# Anthropic'in sunucu tarafı web araması: arama Anthropic'te yapılır, sonuç aynı cevapta gelir.
+		defs.append({"type": native_search_type(model), "name": "web_search", "max_uses": 2})
+	if not defs.is_empty():
+		body["tools"] = defs
 	return body
+
+
+## Dinamik filtreli yeni sürüm 4.6 ve sonrası modellerde (Haiku hariç); eskilerde temel sürüm.
+static func native_search_type(model: String) -> String:
+	if supports_effort(model) and not model.begins_with("claude-haiku"):
+		return "web_search_20260209"
+	return "web_search_20250305"
 
 
 func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dictionary:
 	if str(opts.get("api_key", "")).is_empty():
 		return fail("Anthropic API anahtarı girilmemiş.", 401)
 	var body := build_body(system, messages, opts)
-	var res: Dictionary = await brain.request_json(
-		HTTPClient.METHOD_POST, join_url(str(opts.base_url), "messages"),
-		_headers(opts, body.has("fallbacks")), body, float(opts.get("timeout", 30)))
-	if not res.ok:
-		return fail(error_from_response(res), int(res.get("code", 0)))
+	var res := {}
+	# Sunucu tarafı araç (web araması) uzun sürerse cevap "pause_turn" ile yarıda gelir:
+	# o ana kadarki içeriği ekleyip aynı isteği sürdürürüz.
+	for attempt in 3:
+		res = await brain.request_json(
+			HTTPClient.METHOD_POST, join_url(str(opts.base_url), "messages"),
+			_headers(opts, body.has("fallbacks")), body, float(opts.get("timeout", 30)))
+		if not res.ok:
+			return fail(error_from_response(res), int(res.get("code", 0)))
+		var data: Variant = res.get("data")
+		if typeof(data) != TYPE_DICTIONARY or str(data.get("stop_reason", "")) != "pause_turn":
+			break
+		var msgs: Array = body.messages.duplicate()
+		msgs.append({"role": "assistant", "content": data.get("content", [])})
+		body["messages"] = msgs
 	return parse_response(res.get("data"))
 
 
@@ -96,9 +142,22 @@ static func parse_response(data: Variant) -> Dictionary:
 	if stop == "refusal":
 		return fail("Bu isteğe cevap veremem (güvenlik reddi).", 200)
 	var text := ""
+	var calls: Array = []
 	for block in data.get("content", []):
-		if typeof(block) == TYPE_DICTIONARY and block.get("type") == "text":
+		if typeof(block) != TYPE_DICTIONARY:
+			continue
+		if block.get("type") == "text":
 			text += str(block.get("text", ""))
+		elif block.get("type") == "tool_use":
+			var input: Variant = block.get("input", {})
+			calls.append({"id": str(block.get("id", "")), "name": str(block.get("name", "")),
+				"args": input if typeof(input) == TYPE_DICTIONARY else {}})
+	if not calls.is_empty() and stop == "tool_use":
+		var out := success(text)
+		out["tool_calls"] = calls
+		# İçerik (düşünme blokları dahil) değiştirilmeden geri gönderilmeli.
+		out["assistant_message"] = {"role": "assistant", "content": data.get("content", [])}
+		return out
 	if text.strip_edges().is_empty():
 		if stop == "max_tokens":
 			return fail("Cevap token sınırına takıldı. Max token değerini artır.")

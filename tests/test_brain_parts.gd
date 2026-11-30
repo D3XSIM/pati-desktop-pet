@@ -12,7 +12,7 @@ func test_memory_remembers_name() -> void:
 
 func test_memory_history_is_trimmed_and_starts_with_user() -> void:
 	var m := PetMemory.new(temp_path("memory.json"))
-	for i in 20:
+	for i in PetMemory.MAX_HISTORY + 20:
 		m.add("user" if i % 2 == 0 else "assistant", "mesaj %d" % i)
 	assert_eq(m.history.size(), PetMemory.MAX_HISTORY)
 	var h := m.history_for_prompt()
