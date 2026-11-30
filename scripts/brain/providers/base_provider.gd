@@ -4,6 +4,9 @@ extends RefCounted
 ##
 ## opts: { base_url, api_key, model, max_tokens, timeout, command, preset_id }
 ## chat() dönüşü:        { ok: bool, text: String, error: String, code: int }
+##                        araç çağrısı varsa ayrıca: tool_calls: [{id, name, args}], assistant_message
+## opts.tools verilirse (PetTools.DEFINITIONS) model araç çağırabilir; Brain aracı çalıştırır,
+## sonucu tool_result_messages() ile sohbete ekler ve chat()'i tekrar çağırır.
 ## list_models() dönüşü: { ok: bool, models: Array[String], error: String }
 ##
 ## HTTP istekleri Brain autoload'unun request_json() yardımcısıyla yapılır
@@ -16,6 +19,21 @@ func chat(_brain: Node, _system: String, _messages: Array, _opts: Dictionary) ->
 
 func list_models(_brain: Node, _opts: Dictionary) -> Dictionary:
 	return {"ok": false, "models": [], "error": "Bu sağlayıcı model listesi vermiyor."}
+
+
+## Bu sağlayıcı araç çağırmayı (tool calling) destekliyor mu?
+func supports_tools() -> bool:
+	return false
+
+
+## Metin + JPEG görüntüden (base64) kullanıcı mesajı içeriği. Görüntü desteklenmiyorsa null.
+func image_content(_text: String, _jpeg_base64: String) -> Variant:
+	return null
+
+
+## Araç sonuçlarını sağlayıcının mesaj biçimine çevirir (sohbete eklenecek mesajlar).
+func tool_result_messages(_calls: Array, _results: Array) -> Array:
+	return []
 
 
 static func fail(message: String, code := 0) -> Dictionary:

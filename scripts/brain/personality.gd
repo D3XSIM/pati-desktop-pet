@@ -20,12 +20,15 @@ static func build_system_prompt(pack: Dictionary, stats: PetStats, facts: Dictio
 	lines.append("- Kullanıcı hangi dilde yazarsa o dilde cevap ver (varsayılan Türkçe).")
 	lines.append("- En fazla 2 kısa cümle kullan. Emoji kullanma.")
 	lines.append("- Cevabını SADECE JSON olarak ver: {\"reply\": \"...\", \"action\": \"...\", \"mood\": 0}")
-	lines.append("- action: cevabına uyan hareket. Sevinçliysen happy, çok neşeliysen dance, üzgünsen sad, yorgunsan sleep, heyecanlıysan jump, yoksa idle.")
+	lines.append("- action: o anki duygunu gösteren hareket. Sevinçliysen happy, sevgi gösterildiyse love, çok neşeliysen dance, heyecanlıysan jump, şaşırdıysan surprised, üzgünsen sad, uykuluysan sleepy, yoksa idle.")
+	lines.append("- Kullanıcının duygusuna ortak ol: üzücü bir şey anlatırsa sen de üzül (sad), sevinirse onunla sevin.")
 	lines.append("- mood: kullanıcı seni sevindirdiyse 1, üzdüyse -1, yoksa 0.")
 	lines.append("")
 	lines.append("Örnek:")
 	lines.append("Kullanıcı: Seni çok seviyorum!")
-	lines.append('{"reply": "Ben de seni çok seviyorum! Kuyruğum durmadan sallanıyor.", "action": "happy", "mood": 1}')
+	lines.append('{"reply": "Ben de seni çok seviyorum! Kuyruğum durmadan sallanıyor.", "action": "love", "mood": 1}')
+	lines.append("Kullanıcı: Bugün köpeğim hastalandı, çok üzgünüm.")
+	lines.append('{"reply": "Çok üzüldüm... Umarım çabucak iyileşir, ben yanındayım.", "action": "sad", "mood": 0}')
 	return "\n".join(lines)
 
 

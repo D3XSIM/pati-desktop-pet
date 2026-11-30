@@ -65,3 +65,22 @@ func test_unreachable_server() -> void:
 	var res: Dictionary = await OpenAICompatProvider.new().chat(Brain, "s", [{"role": "user", "content": "x"}], {"base_url": "http://127.0.0.1:1/v1", "timeout": 3})
 	assert_false(res.ok)
 	assert_eq(int(res.code), 0)
+
+
+func test_base_without_v1_is_completed() -> void:
+	if not await _server_up():
+		return
+	var p := OpenAICompatProvider.new()
+	var root := BASE.trim_suffix("/v1")      # kullanıcı /v1 yazmayı unuttu
+	var res: Dictionary = await p.chat(Brain, "s", [{"role": "user", "content": "selam"}], {"base_url": root})
+	assert_true(res.ok, "adres /v1 ile tamamlanmalı: " + str(res.get("error")))
+	var models: Dictionary = await p.list_models(Brain, {"base_url": root})
+	assert_eq(models.models.size(), 2, "model listesi de /v1 ile alınmalı")
+
+
+func test_base_candidates() -> void:
+	assert_eq(OpenAICompatProvider.base_candidates("http://localhost:1234"),
+		["http://localhost:1234", "http://localhost:1234/v1"] as Array[String])
+	assert_eq(OpenAICompatProvider.base_candidates("http://localhost:1234/v1/").size(), 1)
+	assert_eq(OpenAICompatProvider.base_candidates("https://openrouter.ai/api/v1").size(), 1)
+	assert_eq(OpenAICompatProvider.base_candidates("https://generativelanguage.googleapis.com/v1beta/openai").size(), 1)

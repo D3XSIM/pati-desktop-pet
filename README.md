@@ -32,6 +32,7 @@ Arka planda çalışır (görev çubuğunu kirletmez), ekranın köşesinde yür
 - **İki elle çizilmiş maskot**:
   - **Kuki**: neşeli bir Shiba köpek.
   - **Nane**: henüz ateş püskürtemeyen, nane yeşili bir bebek ejderha.
+- **Tıkla ve konuş**: Karaktere tıkla, başının üstünde bir yazı kutusu açılır. Yaz, Enter'a bas; cevap konuşma balonunda görünür. Esc ile kapanır.
 - **Canlı animasyonlar**: El sallama, yürüme (Nane uçarak ilerler), zıplama, uyuma, dans, düşünme, sevinme... Açılışta sana el sallar, maskot modunda imlecine bakar.
 - **Arka plan uygulaması**: Görev çubuğunda ve Alt+Tab'da görünmez (Windows). Tepsi ikonundan ya da sağ tıklayarak yönetilir.
 - **Örnek karakterler**: `examples/` klasöründe kodla çizilmiş 5 piksel art karakter (kedi, tilki, penguen, kurbağa, uzaylı) ve 5 tane 3D voxel karakter var. Varsayılan olarak yüklenmezler; denemek için klasörü paket klasörüne kopyala.
@@ -44,7 +45,13 @@ Arka planda çalışır (görev çubuğunu kirletmez), ekranın köşesinde yür
 - **Yapay zekâ isteğe bağlı**: Model bağlamazsan Pati hazır cümleleriyle yine konuşur.
 - **İstediğin modeli bağla**: LM Studio, llama.cpp (`llama-server` ya da terminal komutu), KoboldCpp, Jan, Ollama, OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral.
 - **Bilgisayarı yormaz**: Pati model yüklemez, arka planda yapay zekâ çağırmaz. Boştayken CPU kullanımı ~%0,1.
-- **Gizlilik**: Telemetri yok. Sohbet hafızası yalnızca senin bilgisayarında durur. API anahtarları şifreli dosyada saklanır.
+- **Ekranı anlar**: Müzik açınca dans eder, makale okurken ya da kod yazarken gözlük takar, uzaklaşınca uyuyakalır, dönünce sevinir. (Windows; ekran görüntüsü almaz, hiçbir şey kaydetmez.) "Ekranıma bak" dersen görebilen bir modele ekranını gösterir.
+- **Fareyle sev**: İmleci karakterin üstüne getir, pati imleci çıkar; sağa-sola sev, kalpler uçuşsun.
+- **Duyguları anlar, hatırlar**: Üzücü bir şey anlatınca o da üzülür (başında yağmur bulutu), sevinince sevinir. Eski konuşmaları ve senin anlattıklarını hatırlar.
+- **Eski sohbetler**: Tüm sohbetlerin gün gün saklanır; sohbet geçmişi penceresinde açıp arayabilir, aynı konudaki eski sohbetlere bağlantılardan geçebilirsin.
+- **E-posta**: "Yeni mailim var mı?" de, okunmamışları söylesin; "Ayşe'ye mail yaz" de, taslağı hazırlasın. Sen "Gönder"e basmadan hiçbir şey gitmez.
+- **Araçlar**: Saati söyler, hatırlatıcı kurar ("10 dakika sonra su içmeyi hatırlat"), hesap yapar, internette arar (Wikipedia; istersen Brave Search, kendi SearXNG sunucun ya da Claude'un kendi araması).
+- **Gizlilik**: Telemetri yok. Sohbet hafızası yalnızca senin bilgisayarında durur. API anahtarları şifreli dosyada saklanır. İnternette arama açıksa seçtiğin arama servisine yalnızca arama sorgusu gider, sohbetin gitmez. Ayarlardan kapatılabilir.
 - **Pati Paketleri**: Kendi karakterini ekle: piksel art sprite sayfası + `pet.json` (ya da 3D voxel model).
 - **Windows, Linux ve macOS** ([Godot 4](https://godotengine.org) ile).
 
@@ -56,6 +63,7 @@ Arka planda çalışır (görev çubuğunu kirletmez), ekranın köşesinde yür
 
 Pati ekranın sağ alt köşesinde belirir. Görev çubuğunda görünmez; ona **tepsi ikonundan** (saatin yanı) ulaşırsın.
 
+- **Tıkla**: yazı kutusunu aç, onunla konuş.
 - **Sağ tıkla**: menüyü aç.
 - **Çift tıkla**: sev.
 - **Sürükle**: tutup fırlat.

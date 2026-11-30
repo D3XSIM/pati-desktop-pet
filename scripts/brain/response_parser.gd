@@ -7,7 +7,7 @@ extends RefCounted
 ##   3) Olmazsa "reply": "..." alanını regex ile çek
 ##   4) O da olmazsa metnin kendisini cevap say
 
-const ALLOWED_ACTIONS := ["idle", "happy", "dance", "sleep", "sad", "jump", "talk"]
+const ALLOWED_ACTIONS := ["idle", "happy", "dance", "sleep", "sleepy", "sad", "jump", "talk", "love", "surprised"]
 const MAX_REPLY_LENGTH := 280
 
 
@@ -92,10 +92,17 @@ static func strip_assistant_phrases(text: String) -> String:
 		"(?i)(yard[ıi]mc[ıi] olabilir|yard[ıi]m edebilir|how (can|may) i (help|assist)|i'?m an? (ai|assistant)|yapay zek[aâ] (asistan|model))")
 	var parts := RegEx.create_from_string("[^.!?…]+[.!?…]*").search_all(text)
 	var kept: Array[String] = []
+	var removed := false
 	for m in parts:
 		var sentence := m.get_string().strip_edges()
-		if not sentence.is_empty() and bad.search(sentence) == null:
+		if sentence.is_empty():
+			continue
+		if bad.search(sentence) == null:
 			kept.append(sentence)
+		else:
+			removed = true
+	if not removed:
+		return text      # hiçbir şey silinmediyse metne dokunma
 	return " ".join(kept)
 
 

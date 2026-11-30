@@ -160,10 +160,30 @@ func say_phrase(category: String) -> void:
 	say(random_phrase(category))
 
 
+## Pakette olmayan duygu animasyonları için en yakın yedekler.
+const EMOTE_FALLBACKS := {
+	"read": ["look", "sit"],
+	"listen": ["dance", "happy"],
+	"sad": ["sit", "look"],
+	"love": ["happy"],
+	"surprised": ["look", "think"],
+	"sleepy": ["sleep"],
+}
+
+
 ## Bir duygu animasyonu oynatır (mutlu, üzgün, dans...).
 func emote(anim: String, duration := 2.5) -> void:
 	if machine.current_name in ["dragged", "fall", "jump"]:
 		return
+	if anim == "sleepy":        # kısa bir esneme/uyuklama; gerçekten uyumaz
+		anim = "sleep"
+		machine.change("emote", {"anim": anim, "duration": duration})
+		return
+	if not has_anim(anim) and anim not in ["jump", "sleep", "idle"]:
+		for alt: String in EMOTE_FALLBACKS.get(anim, []):
+			if has_anim(alt):
+				anim = alt
+				break
 	if anim == "jump":
 		machine.change("jump")
 	elif anim == "sleep":
@@ -234,7 +254,34 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _pressed:
 		var mm := event as InputEventMouseMotion
 		if mm.position.distance_to(_press_pos) > DRAG_THRESHOLD and machine.current_name != "dragged":
+			set_hover(false)
 			machine.change("dragged", {"grab_offset": position - _press_pos})
+	elif event is InputEventMouseMotion:
+		_track_hover(event as InputEventMouseMotion)
+
+
+## Fareyle sevme: imleç karakterin üstündeyken pati imleci görünür; sağa-sola sevince tetiklenir.
+var petting := PettingDetector.new()
+var _hovering := false
+var _paw_cursor: Texture2D = load("res://assets/ui/cursor_paw.png")
+
+
+func set_hover(on: bool) -> void:
+	if on == _hovering:
+		return
+	_hovering = on
+	if on and _paw_cursor:
+		Input.set_custom_mouse_cursor(_paw_cursor, Input.CURSOR_ARROW, _paw_cursor.get_size() / 2.0)
+	else:
+		Input.set_custom_mouse_cursor(null)
+		petting.reset()
+
+
+func _track_hover(mm: InputEventMouseMotion) -> void:
+	var inside := get_rect().has_point(mm.position) and not _pressed and machine.current_name != "dragged"
+	set_hover(inside)
+	if inside and petting.feed(mm.relative.x, Time.get_ticks_msec() / 1000.0):
+		interacted.emit("rubbed")
 
 
 func is_dragging() -> bool:

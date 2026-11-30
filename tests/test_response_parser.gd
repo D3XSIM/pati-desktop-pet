@@ -89,3 +89,8 @@ func test_model_junk_is_cleaned() -> void:
 	assert_eq(ResponseParser.parse("'Biraz! Ateşi püskürelim. '").reply, "Biraz! Ateşi püskürelim.")
 	var cut := ResponseParser.parse('{"action": "idle", "mood": 0, "reply":"Evet, uçabiliyorum ve')
 	assert_eq(cut.reply, "Evet, uçabiliyorum ve")
+
+
+func test_filter_keeps_text_untouched_when_nothing_removed() -> void:
+	var t := "Miyav! 'Merhaba Nane!' dedin."
+	assert_eq(ResponseParser.strip_assistant_phrases(t), t)

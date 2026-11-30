@@ -32,6 +32,36 @@ from draw_pixel_pets import FX, HEART, NOTE, SMALLZ, SPARK, TINY, ZED, png_bytes
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHADOW = (52, 26, 48, 64)
 
+# Proje sahibinin çizdiği efekt görselleri (art/_fx/): nota.png müzik notası.
+FX_DIR = os.path.join(ROOT, "art", "_fx")
+_FX_CACHE = {}
+
+
+def fx_image(name):
+    """art/_fx/<name>.png (yoksa None)."""
+    if name not in _FX_CACHE:
+        path = os.path.join(FX_DIR, name + ".png")
+        _FX_CACHE[name] = load_pose(path) if os.path.exists(path) else None
+    return _FX_CACHE[name]
+
+# Kulaklık renkleri (notanın paletinden): lacivert kontur, turkuaz, koyu turkuaz, parlak.
+HP_OUT = (30, 48, 72, 255)
+HP_MAIN = (95, 211, 198, 255)
+HP_DARK = (40, 150, 155, 255)
+HP_SHINE = (210, 250, 242, 255)
+
+# Duygu efektleri: üzgünken başının üstünde yağmur bulutu, şaşırınca ünlem.
+FX.setdefault("C", (184, 191, 216))   # bulut üstü
+FX.setdefault("c", (140, 147, 179))   # bulut altı (gölge)
+FX.setdefault("d", (90, 168, 255))    # yağmur damlası
+CLOUD = [".....CCC.....",
+         "...CCCCCCC.CC",
+         ".CCCCCCCCCCCC",
+         "CCCCCCCCCCCCC",
+         ".ccccccccccc."]
+DROP = ["d", "d"]
+BANG = ["h", "h", "h", ".", "h"]
+
 
 def load_pose(path):
     w, h, px = read_png(path, keep_alpha=True)
@@ -101,6 +131,63 @@ class Frame:
                         for c in self.px[y])
 
 
+def head_geometry(pose):
+    """Önden duran bir pozda başın yanları ve tepesi: (sol_x, sağ_x, kulaklık_y, tepe_y).
+    Kulaklıklar başın en geniş olduğu satıra (yanaklar), bant başın tepesine oturur."""
+    h = len(pose)
+    best = None
+    for y in range(int(h * 0.22), int(h * 0.5)):
+        xs = [x for x, c in enumerate(pose[y]) if c]
+        if xs and (best is None or xs[-1] - xs[0] > best[1] - best[0]):
+            best = (xs[0], xs[-1], y)
+    left, right, cup_y = best
+    cx = (left + right) // 2
+    top = next((y for y in range(h) if pose[y][cx]), 0)
+    return left, right, cup_y, top
+
+
+def draw_headphones(f, pose, ox, oy):
+    """Poza kulaklık çizer: başın üstünden geçen bant + iki yanda yuvarlak kulaklık."""
+    left, right, cup_y, top = head_geometry(pose)
+    cx = (left + right) / 2.0
+    band_y0 = cup_y - 7
+    apex = top - 1
+    # Bant: iki uç ve tepe noktasından geçen parabol, 2 piksel kalın, konturlu.
+    pts = []
+    for x in range(left + 1, right):
+        t = (x - cx) / ((right - left) / 2.0)
+        pts.append((x, round(apex + (band_y0 - apex) * t * t)))
+    for x, y in pts:
+        for dy in (-1, 2):
+            f.put(ox + x, oy + y + dy, HP_OUT)
+    for x, y in pts:
+        f.put(ox + x, oy + y, HP_MAIN)
+        f.put(ox + x, oy + y + 1, HP_DARK)
+    # Bant ile kulaklık arasındaki dikey parça
+    for side_x in (left + 1, right - 1):
+        for y in range(band_y0, cup_y - 3):
+            for dx in (-1, 0, 1):
+                f.put(ox + side_x + dx, oy + y, HP_OUT if dx else HP_MAIN)
+    # Kulaklıklar: 7x11, köşeleri yuvarlak
+    for side_x in (left, right):
+        x0, y0 = side_x - 3, cup_y - 5
+        for y in range(11):
+            for x in range(7):
+                corner = (x in (0, 6)) and (y in (0, 10))
+                if corner:
+                    continue
+                edge = x in (0, 6) or y in (0, 10) or ((x in (1, 5)) and (y in (1, 9)) and False)
+                if edge:
+                    c = HP_OUT
+                elif x == 1 or y == 1:
+                    c = HP_SHINE if (x == 1 and 2 <= y <= 5) else HP_MAIN
+                elif x >= 4 or y >= 8:
+                    c = HP_DARK
+                else:
+                    c = HP_MAIN
+                f.put(ox + x0 + x, oy + y0 + y, c)
+
+
 def build_frame(cfg, poses, spec, outline):
     fw, fh = cfg["frame_size"]
     ax, ay = cfg["anchor"]
@@ -114,6 +201,8 @@ def build_frame(cfg, poses, spec, outline):
     left = ax - w // 2 + int(spec.get("dx", 0))
     top = ay + 1 - h + int(spec.get("dy", 0))
     f.blit(pose, left, top)
+    if spec.get("headphones"):
+        draw_headphones(f, pose, left, top)
 
     fx, i = spec.get("fx"), int(spec.get("fx_frame", 0))
     right = min(fw - 16, left + w - 4)
@@ -126,10 +215,24 @@ def build_frame(cfg, poses, spec, outline):
         if i >= 1:
             f.stamp(ZED, min(fw - 10, right + 4), max(1, top - 14 - i * 2))
     elif fx == "notes":
-        f.stamp(NOTE, right if i % 2 == 0 else max(1, left - 12), max(1, top + 2 - (i % 3) * 3))
+        note = fx_image("nota")
+        if note:
+            nw = len(note[0])
+            x = min(fw - nw, left + w - 8) if i % 2 == 0 else max(0, left - nw + 10)
+            f.blit(note, x, max(0, top - 4 - (i % 3) * 3))
+        else:
+            f.stamp(NOTE, right if i % 2 == 0 else max(1, left - 12), max(1, top + 2 - (i % 3) * 3))
     elif fx == "dots":
         for k in range(i):
             f.stamp(["gg", "gg"], right - 6 + k * 6, max(1, top - k * 3), 2)
+    elif fx == "rain":
+        cx = max(1, min(fw - 28, ax - 13))
+        cy = max(1, top - 18)
+        for k, ox in enumerate((4, 12, 20)):
+            f.stamp(DROP, cx + ox, cy + 11 + (i * 2 + k * 3) % 7, 2)
+        f.stamp(CLOUD, cx, cy, 2)
+    elif fx == "bang":
+        f.stamp(BANG, right + 2, max(1, top - 4 - (i % 2) * 2), 2)
     elif fx == "spark":
         f.stamp(SPARK, max(1, left - 8 + i), top + 26 - i, 1)
         f.stamp(TINY, min(fw - 4, right + 8), top + 4 + i * 2, 1)

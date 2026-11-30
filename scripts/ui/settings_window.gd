@@ -31,7 +31,24 @@ var _cmd: LineEdit
 var _cmd_note: Label
 var _max_tokens: SpinBox
 var _spontaneous: CheckBox
+var _tools: CheckBox
+var _sense: CheckBox
+var _look: CheckBox
+var _web_opt: OptionButton
+var _searx: LineEdit
+var _searx_row: Control
+var _brave_key: LineEdit
+var _brave_row: Control
+var _web_note: Label
 var _cloud_warn: Label
+var _mail_addr: LineEdit
+var _mail_pass: LineEdit
+var _imap_host: LineEdit
+var _imap_port: SpinBox
+var _smtp_host: LineEdit
+var _smtp_port: SpinBox
+var _mail_notify: CheckBox
+var _mail_status: Label
 var _status: Label
 
 
@@ -51,6 +68,7 @@ func _init() -> void:
 	root.add_child(tabs)
 	tabs.add_child(_build_general())
 	tabs.add_child(_build_ai())
+	tabs.add_child(_build_email())
 	tabs.set_tab_title(0, "Genel")
 	tabs.set_tab_title(1, "Yapay Zekâ")
 
@@ -98,6 +116,11 @@ func _build_general() -> Control:
 	_autostart = CheckBox.new()
 	_autostart.text = "Bilgisayar açılınca başlat"
 	v.add_child(_autostart)
+	_sense = CheckBox.new()
+	_sense.text = "Ekranımı anlasın: müzikte dans, okurken gözlük, uzaklaşınca uyuma"
+	_sense.tooltip_text = "Yalnızca öndeki pencerenin adı ve hoparlörden ses gelip gelmediği okunur. Ekran görüntüsü alınmaz, hiçbir şey kaydedilmez ya da gönderilmez. (Windows)"
+	_sense.disabled = OS.get_name() != "Windows"
+	v.add_child(_sense)
 	var open_packs := Button.new()
 	open_packs.text = "Paket klasörünü aç"
 	open_packs.pressed.connect(func() -> void: OS.shell_open(PackLoader.user_packs_dir()))
@@ -157,6 +180,28 @@ func _build_ai() -> Control:
 	_spontaneous.text = "Olaylara kendiliğinden yorum yapsın (seyrek)"
 	v.add_child(_spontaneous)
 
+	_tools = CheckBox.new()
+	_tools.text = "Araç kullanabilsin: saat, hatırlatıcı, hesap makinesi, hafıza, internette arama"
+	_tools.tooltip_text = "Araçlar dosyalara ya da başka programlara erişmez. İnternette arama açıksa yalnızca arama sorgusu seçtiğin servise gider."
+	v.add_child(_tools)
+
+	_web_opt = UIHelpers.option(WebSearch.BACKEND_NAMES)
+	_web_opt.item_selected.connect(func(_i: int) -> void: _update_web_rows())
+	UIHelpers.row(v, "İnternette arama", _web_opt)
+	_searx = LineEdit.new()
+	_searx.placeholder_text = "http://localhost:8888"
+	_searx_row = UIHelpers.row(v, "SearXNG adresi", _searx)
+	_brave_key = LineEdit.new()
+	_brave_key.secret = true
+	_brave_row = UIHelpers.row(v, "Brave API anahtarı", _brave_key)
+	_web_note = UIHelpers.note("")
+	v.add_child(_web_note)
+
+	_look = CheckBox.new()
+	_look.text = "Ekranıma bakabilsin (yalnızca \"ekranıma bak\" dediğimde)"
+	_look.tooltip_text = "Ekran görüntüsü yalnızca sen isteyince alınır ve seçili modele gönderilir. Bulut sağlayıcıda görüntü o şirketin sunucusuna gider. Görüntü anlayabilen bir model gerekir (ör. Qwen2.5-VL, Gemma 3, Claude)."
+	v.add_child(_look)
+
 	_cloud_warn = UIHelpers.note("Uyarı: Bulut sağlayıcı seçtin. Sohbet mesajların bu sağlayıcının sunucusuna gönderilir ve kullanım ücreti API hesabına yansır.", Color(1.0, 0.75, 0.4))
 	v.add_child(_cloud_warn)
 
@@ -188,6 +233,78 @@ func open() -> void:
 		popup_centered()
 
 
+func _build_email() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	v.add_child(UIHelpers.note("Pati okunmamış e-postalarını kontrol edebilir ve senin için taslak hazırlayabilir. Gelen kutun yalnızca okunur, postalar okundu yapılmaz; Pati sen \"Gönder\"e basmadan hiçbir şey göndermez."))
+	_mail_addr = LineEdit.new()
+	_mail_addr.placeholder_text = "adin@gmail.com"
+	_mail_addr.text_changed.connect(func(_t: String) -> void: _update_mail_placeholders())
+	UIHelpers.row(v, "E-posta adresi", _mail_addr)
+	_mail_pass = LineEdit.new()
+	_mail_pass.secret = true
+	UIHelpers.row(v, "Uygulama şifresi", _mail_pass)
+	_imap_host = LineEdit.new()
+	_imap_port = SpinBox.new()
+	_imap_port.max_value = 65535
+	var imap_box := HBoxContainer.new()
+	_imap_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	imap_box.add_child(_imap_host)
+	imap_box.add_child(_imap_port)
+	UIHelpers.row(v, "IMAP (okuma)", imap_box)
+	_smtp_host = LineEdit.new()
+	_smtp_port = SpinBox.new()
+	_smtp_port.max_value = 65535
+	var smtp_box := HBoxContainer.new()
+	_smtp_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	smtp_box.add_child(_smtp_host)
+	smtp_box.add_child(_smtp_port)
+	UIHelpers.row(v, "SMTP (gönderme)", smtp_box)
+	_mail_notify = CheckBox.new()
+	_mail_notify.text = "Yeni e-posta gelince haber ver (10 dakikada bir bakar)"
+	v.add_child(_mail_notify)
+	v.add_child(UIHelpers.note("Normal şifren çalışmaz; \"uygulama şifresi\" gerekir. Gmail: Google Hesabı → Güvenlik → 2 Adımlı Doğrulama'yı aç → Uygulama şifreleri. Yandex, Yahoo ve iCloud'da da benzer bir ayar var. Outlook/Hotmail şimdilik desteklenmiyor (Microsoft uygulama şifresine izin vermiyor). Şifre bu bilgisayarda şifreli saklanır. Bulut yapay zekâ kullanıyorsan e-posta başlıkların (gönderen, konu) o servise gider."))
+	var test := Button.new()
+	test.text = "Bağlantıyı dene"
+	test.pressed.connect(_test_mail)
+	v.add_child(test)
+	_mail_status = UIHelpers.note("")
+	v.add_child(_mail_status)
+	var tab := ScrollContainer.new()
+	tab.name = "E-posta"
+	tab.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 8)
+	pad.add_child(v)
+	tab.add_child(pad)
+	return tab
+
+
+## Adresin alan adına göre sunucu adlarını ipucu olarak gösterir (boş bırakılırsa bunlar kullanılır).
+func _update_mail_placeholders() -> void:
+	var known := EmailClient.provider_for(_mail_addr.text)
+	_imap_host.placeholder_text = str(known.get("imap", "imap.ornek.com"))
+	_smtp_host.placeholder_text = str(known.get("smtp", "smtp.ornek.com"))
+	_mail_pass.placeholder_text = "••••••••" if Secrets.has_api_key("email") else "xxxx xxxx xxxx xxxx"
+
+
+func _test_mail() -> void:
+	apply()
+	_mail_status.text = "Deneniyor…"
+	var client := EmailClient.from_settings()
+	if not client.is_configured():
+		_mail_status.text = "Adresi ve uygulama şifresini gir."
+		return
+	var r: Dictionary = await Brain.run_blocking(client.check_unread.bind(1))
+	if r.ok:
+		_mail_status.text = "Bağlandı! Okunmamış e-posta: %d" % int(r.total)
+	else:
+		_mail_status.text = Secrets.redact(str(r.error), client.password)
+
+
 func _load_values() -> void:
 	_packs = PackLoader.list_packs()
 	_pack_opt.clear()
@@ -203,6 +320,7 @@ func _load_values() -> void:
 	_outline.button_pressed = bool(Settings.g("outline"))
 	_top.button_pressed = bool(Settings.g("always_on_top"))
 	_autostart.button_pressed = bool(Settings.g("autostart"))
+	_sense.button_pressed = bool(Settings.g("sense_screen"))
 
 	_preset_opt.select(ProviderPresets.index_of(str(Settings.ai("preset"))))
 	_url.text = str(Settings.ai("base_url"))
@@ -210,6 +328,20 @@ func _load_values() -> void:
 	_cmd.text = str(Settings.ai("command"))
 	_max_tokens.value = int(Settings.ai("max_tokens"))
 	_spontaneous.button_pressed = bool(Settings.ai("spontaneous"))
+	_tools.button_pressed = bool(Settings.ai("tools"))
+	_mail_addr.text = str(Settings.get_value("email", "address"))
+	_mail_pass.text = ""
+	_imap_host.text = str(Settings.get_value("email", "imap_host"))
+	_imap_port.value = int(Settings.get_value("email", "imap_port"))
+	_smtp_host.text = str(Settings.get_value("email", "smtp_host"))
+	_smtp_port.value = int(Settings.get_value("email", "smtp_port"))
+	_mail_notify.button_pressed = bool(Settings.get_value("email", "notify"))
+	_update_mail_placeholders()
+	_look.button_pressed = bool(Settings.ai("screen_look"))
+	_web_opt.selected = maxi(0, WebSearch.BACKENDS.find(WebSearch.backend()))
+	_searx.text = str(Settings.ai("searxng_url"))
+	_brave_key.text = ""
+	_update_web_rows()
 	_status.text = ""
 	_on_preset_changed(false)
 
@@ -251,6 +383,7 @@ func apply() -> void:
 	Settings.set_value("general", "speed", snappedf(_speed.value, 0.1))
 	Settings.set_value("general", "pixel_size", _pixel_opt.selected + 1)
 	Settings.set_value("general", "outline", _outline.button_pressed)
+	Settings.set_value("general", "sense_screen", _sense.button_pressed)
 	Settings.set_value("general", "always_on_top", _top.button_pressed)
 	if _autostart.button_pressed != bool(Settings.g("autostart")):
 		var err := Autostart.set_enabled(_autostart.button_pressed)
@@ -267,12 +400,51 @@ func apply() -> void:
 	Settings.set_value("ai", "command", _cmd.text.strip_edges())
 	Settings.set_value("ai", "max_tokens", int(_max_tokens.value))
 	Settings.set_value("ai", "spontaneous", _spontaneous.button_pressed)
+	Settings.set_value("ai", "tools", _tools.button_pressed)
+	var addr := _mail_addr.text.strip_edges()
+	Settings.set_value("email", "address", addr)
+	var known := EmailClient.provider_for(addr)
+	Settings.set_value("email", "imap_host", _imap_host.text.strip_edges())
+	Settings.set_value("email", "smtp_host", _smtp_host.text.strip_edges())
+	# Sunucu adları boşsa bilinen servisin portları kullanılır.
+	Settings.set_value("email", "imap_port", int(_imap_port.value) if not _imap_host.text.strip_edges().is_empty() or known.is_empty() else int(known.imap_port))
+	Settings.set_value("email", "smtp_port", int(_smtp_port.value) if not _smtp_host.text.strip_edges().is_empty() or known.is_empty() else int(known.smtp_port))
+	Settings.set_value("email", "notify", _mail_notify.button_pressed)
+	if not _mail_pass.text.strip_edges().is_empty():
+		if Secrets.set_api_key("email", _mail_pass.text.strip_edges().replace(" ", "")):
+			_mail_pass.text = ""
+		else:
+			_set_status("E-posta şifresi kaydedilemedi.", false)
+	Settings.set_value("ai", "screen_look", _look.button_pressed)
+	Settings.set_value("ai", "web_search", WebSearch.BACKENDS[_web_opt.selected])
+	Settings.set_value("ai", "searxng_url", _searx.text.strip_edges())
+	if not _brave_key.text.strip_edges().is_empty():
+		if Secrets.set_api_key("brave", _brave_key.text):
+			_brave_key.text = ""
+			_update_web_rows()
+		else:
+			_set_status("Brave anahtarı kaydedilemedi.", false)
 	if not _key.text.strip_edges().is_empty():
 		if Secrets.set_api_key(p.id, _key.text):
 			_key.text = ""
 			_on_preset_changed(false)
 		else:
 			_set_status("Anahtar kaydedilemedi.", false)
+
+
+func _update_web_rows() -> void:
+	var b: String = WebSearch.BACKENDS[_web_opt.selected]
+	_searx_row.visible = b == "searxng"
+	_brave_row.visible = b == "brave"
+	if b == "brave":
+		_brave_key.placeholder_text = Secrets.mask(Secrets.get_api_key("brave")) if Secrets.has_api_key("brave") else "BSA..."
+	_web_note.text = {
+		"wikipedia": "Anahtar gerekmez. Yalnızca arama sorgusu Wikipedia'ya gönderilir; sohbetin gitmez. Tanımlar, kişiler, yerler için iyidir; güncel haberler için Brave daha iyi.",
+		"brave": "search.brave.com/api adresinden ücretsiz anahtar alabilirsin. Yalnızca arama sorgusu Brave'e gider.",
+		"searxng": "Kendi kurduğun açık kaynak SearXNG sunucusu. Sunucu ayarlarında 'json' biçimi açık olmalı.",
+		"claude": "Yalnızca sağlayıcı Anthropic Claude ise çalışır. Arama Anthropic'te yapılır ve API hesabından ücretlendirilir.",
+		"off": "Pati internette arama yapmaz.",
+	}.get(b, "")
 
 
 func _test() -> void:

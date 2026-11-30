@@ -9,11 +9,21 @@ extends Node
 signal thinking_started
 signal reply_ready(reply: String, action: String, mood: int)
 signal failed(message: String)
+signal reminder_due(message: String)
+signal tool_used(name: String, summary: String)
+signal email_draft(to: String, subject: String, body: String)
+signal email_new(from: String, subject: String)
+signal task_due(task: Dictionary)
 
 const SPONTANEOUS_COOLDOWN_SECONDS := 15.0 * 60.0
 
 var busy := false
+## Ekranda ne yapıldığının kısa açıklaması (ActivityReactor yazar): "Kullanıcı şu an müzik dinliyor."
+## Pencere başlığı ya da uygulama adı içermez.
+var activity_hint := ""
 var memory := PetMemory.new()
+var reminders := Reminders.new()
+var tasks := TaskScheduler.new()
 var pack: Dictionary = {}
 
 var _last_spontaneous := -INF
@@ -28,9 +38,31 @@ var _providers := {
 
 func _ready() -> void:
 	memory.load_memory()
+	reminders.load_file()
+	tasks.load_file()
 
 
-func _process(_delta: float) -> void:
+var _reminder_tick := 0.0
+var _mail_tick := 30.0          # ilk kontrol açılıştan 30 sn sonra
+var _mail_seen := {}            # haber verilmiş postalar (uid)
+var _mail_baseline := false
+var _mail_checking := false
+var _screen_image := ""        # bir sonraki istekte modele gösterilecek ekran görüntüsü
+
+
+func _process(delta: float) -> void:
+	_reminder_tick += delta
+	if _reminder_tick >= 1.0:
+		_reminder_tick = 0.0
+		for r in reminders.pop_due():
+			reminder_due.emit(str(r.message))
+		for t in tasks.pop_due():
+			task_due.emit(t)
+	if bool(Settings.get_value("email", "notify")):
+		_mail_tick -= delta
+		if _mail_tick <= 0.0:
+			_mail_tick = 600.0
+			_check_new_mail()
 	# Zaman aşımına uğramış komut thread'lerini bitince temizle.
 	for t in _orphan_threads.duplicate():
 		if not t.is_alive():
@@ -87,24 +119,198 @@ func _provider() -> BaseProvider:
 
 
 ## Kullanıcının mesajına cevap üretir. Sonuç reply_ready ya da failed sinyaliyle gelir.
-func ask(user_text: String) -> void:
+func ask(user_text: String, from_task := false) -> void:
 	user_text = user_text.strip_edges()
 	if user_text.is_empty():
 		return
 	if busy:
 		failed.emit("Hâlâ düşünüyorum, biraz bekle!")
 		return
-	memory.remember_facts(user_text)
-	if not is_enabled():
-		failed.emit(_canned("no_brain", "Şu an düşünemiyorum. Ayarlardan bir model bağla."))
+	if from_task:
+		# Zamanlanmış görev ("her sabah günün sözünü söyle"): kullanıcı söylemiş gibi hafızaya yazılmaz.
+		var r := await _complete(user_text)
+		if not r.is_empty():
+			reply_ready.emit(r.reply, r.action, r.mood)
 		return
-	var result := await _complete(user_text)
+	memory.remember_facts(user_text)
+	var feel := Emotion.detect(user_text)
+	if wants_screen_look(user_text) and bool(Settings.ai("screen_look")):
+		if not is_enabled() or _provider().image_content("", "") == null:
+			var why := "Ekranına bakabilmem için görüntü anlayabilen bir yapay zekâ modeli bağlamalısın."
+			if not activity_hint.is_empty():
+				why += " Ama galiba " + activity_hint.trim_prefix("Kullanıcı şu an ").trim_suffix(".") + "!"
+			_remember(user_text, why, feel)
+			reply_ready.emit(why, "surprised", 0)
+			return
+		_screen_image = capture_screen_jpeg()
+	# Model araç kullanamıyorsa (kapalı ya da terminal modu) basit istekleri Pati kendisi yapar:
+	# saat, "10 dakika sonra ... hatırlat", hesap.
+	if tools_enabled() and (not is_enabled() or not _provider().supports_tools()):
+		var quick := _task_fallback(user_text)
+		if quick.is_empty():
+			quick = PetTools.quick_answer(self, user_text)
+		if quick.is_empty():
+			busy = true
+			quick = await _email_fallback(user_text)
+			busy = false
+		if quick.is_empty() and not is_enabled() and WebSearch.local_enabled() and WebSearch.is_explicit(user_text):
+			busy = true
+			thinking_started.emit()
+			var found: Dictionary = await WebSearch.search(self, WebSearch.clean_query(user_text))
+			busy = false
+			tool_used.emit("web_search", WebSearch.summary(found))
+			quick = _search_reply(found)
+		if not quick.is_empty():
+			_remember(user_text, quick, feel)
+			reply_ready.emit(quick, "happy", 0)
+			return
+	if not is_enabled():
+		# Model yokken bile mesajın duygusuna uygun tepki ver.
+		if feel.emotion != Emotion.NEUTRAL:
+			var line := Emotion.line(feel.emotion)
+			_remember(user_text, line, feel)
+			reply_ready.emit(line, feel.action, feel.mood)
+		else:
+			failed.emit(_canned("no_brain", "Şu an düşünemiyorum. Ayarlardan bir model bağla."))
+		return
+	var result := await _complete(user_text, feel)
 	if result.is_empty():
 		return
-	memory.add("user", user_text)
-	memory.add("assistant", result.reply)
-	memory.save()
+	_remember(user_text, result.reply, feel)
 	reply_ready.emit(result.reply, result.action, result.mood)
+
+
+const LOOK_PATTERN := "(?i)(ekran\\p{L}*\\s+(bir\\s+)?(bak|g[öo]r|incele|oku)|ekranda\\s+ne|ne\\s+g[öo]r[üu]yorsun|[şŞsS]una\\s+bak|buna\\s+bak|look at (my )?screen|what'?s on (my )?screen)"
+const MAX_IMAGE_WIDTH := 1280
+const DESCRIBE_SCREEN := "Bu bir bilgisayar ekranının görüntüsü. Hangi programlar, siteler ya da pencereler açık, başlıklarda ne yazıyor, ekranda genel olarak ne var? 2-3 cümleyle Türkçe, somut olarak anlat."
+
+
+## "Ekranıma bak" gibi bir istek mi?
+static func wants_screen_look(text: String) -> bool:
+	return RegEx.create_from_string(LOOK_PATTERN).search(text) != null
+
+
+## Ekranın görüntüsünü alır, küçültür ve JPEG (base64) olarak verir. Alınamazsa "".
+static func capture_screen_jpeg() -> String:
+	if DisplayServer.get_name() == "headless":
+		return ""
+	var img := DisplayServer.screen_get_image(DisplayServer.window_get_current_screen())
+	if img == null or img.is_empty():
+		return ""
+	if img.get_width() > MAX_IMAGE_WIDTH:
+		var h := int(round(float(img.get_height()) * MAX_IMAGE_WIDTH / img.get_width()))
+		img.resize(MAX_IMAGE_WIDTH, h, Image.INTERPOLATE_BILINEAR)
+	img.convert(Image.FORMAT_RGB8)
+	return Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.72))
+
+
+## Bekletici (ağ gibi) bir işi ayrı thread'de çalıştırır; Pati donmaz. Sonucu döndürür.
+func run_blocking(job: Callable) -> Variant:
+	var t := Thread.new()
+	t.start(job)
+	while t.is_alive():
+		await get_tree().process_frame
+	return t.wait_to_finish()
+
+
+## Yeni e-posta var mı? İlk kontrolde mevcut postalar yalnızca not edilir; sonra gelen her yeni
+## posta için bir kez email_new yayılır.
+func _check_new_mail() -> void:
+	var client := EmailClient.from_settings()
+	if _mail_checking or not client.is_configured():
+		return
+	_mail_checking = true
+	var r: Dictionary = await run_blocking(client.check_unread.bind(5))
+	_mail_checking = false
+	if not r.ok:
+		return
+	for m in r.mails:
+		var uid := int(m.uid)
+		if _mail_seen.has(uid):
+			continue
+		_mail_seen[uid] = true
+		if _mail_baseline:
+			email_new.emit(str(m.from), str(m.subject))
+	_mail_baseline = true
+
+
+## E-posta isteği modelsiz yapılır (model kapalıysa ya da aracı çağırmadıysa).
+## Dönüş: söylenecek cevap ("" = e-posta isteği değil).
+## "Her gün 9'da maillerimi kontrol et" gibi tekrar eden görev isteğini modelsiz kurar.
+## Dönüş: söylenecek cevap ("" = görev isteği değil).
+func _task_fallback(user_text: String) -> String:
+	var p := TaskParser.parse(user_text)
+	if p.is_empty():
+		return ""
+	var out := PetTools.task_result(tasks.add(p.action, p.params, p.schedule))
+	tool_used.emit("create_task", str(out._summary))
+	return str(out._summary)
+
+
+## Kullanıcının isteğine göre e-posta metni yazdırır: {subject, body}. Model yoksa boş.
+func compose_email(request: String) -> Dictionary:
+	if not is_enabled():
+		return {"subject": "", "body": ""}
+	var o := build_opts()
+	o["structured"] = false
+	o["max_tokens"] = maxi(int(o.get("max_tokens", 120)), 400)
+	var r: Dictionary = await _provider().chat(self,
+		"Kullanıcının isteğine göre kısa, kibar bir e-posta yazarsın. İlk satır 'Konu: ...' olsun, sonra boş bir satır, sonra e-postanın metni. Yalnızca e-postayı yaz, başka açıklama ekleme.",
+		[{"role": "user", "content": request}], o)
+	if not r.ok:
+		return {"subject": "", "body": ""}
+	var text := ResponseParser.clean(str(r.text))
+	var subject := ""
+	var m := RegEx.create_from_string("(?im)^\\s*\\**konu\\**\\s*:\\s*(.+)$").search(text)
+	if m:
+		subject = m.get_string(1).strip_edges()
+		text = text.substr(m.get_end())
+	return {"subject": subject, "body": text.strip_edges()}
+
+
+func _email_fallback(user_text: String) -> String:
+	if not PetTools.is_email_request(user_text):
+		return ""
+	if RegEx.create_from_string(PetTools.EMAIL_SEND_PATTERN).search(user_text):
+		var addr := RegEx.create_from_string("[^@\\s<>,;\"]+@[^@\\s<>,;\"]+\\.[A-Za-z]{2,}").search(user_text)
+		# Model aracı çağırmadı: metni ayrıca, sade bir istekle yazdır.
+		var mail: Dictionary = await compose_email(user_text)
+		var subject := str(mail.subject)
+		var body := str(mail.body)
+		email_draft.emit(addr.get_string() if addr else "", subject, body)
+		return "Taslağı hazırladım! Kontrol et, beğenirsen Gönder'e bas." if not body.is_empty() else "Taslak penceresini açtım. Yazıp kontrol et, sonra Gönder'e bas!"
+	if RegEx.create_from_string(PetTools.EMAIL_CHECK_PATTERN).search(user_text):
+		var c: Dictionary = await PetTools.check_email(self)
+		tool_used.emit("check_email", str(c.summary))
+		return str(c.summary)
+	return ""
+
+
+func tools_enabled() -> bool:
+	return bool(Settings.ai("tools"))
+
+
+## Model yokken arama sonucundan kısa bir cevap: ilk sonucun ilk cümlesi.
+static func _search_reply(found: Dictionary) -> String:
+	if not found.get("ok", false):
+		return str(found.get("error", "Arama yapılamadı."))
+	var items: Array = found.get("sonuclar", [])
+	if items.is_empty():
+		return "İnternette bununla ilgili bir şey bulamadım."
+	var first: Dictionary = items[0]
+	var text := str(first.ozet)
+	var m := RegEx.create_from_string("^(.{40,220}?[.!?])\\s").search(text + " ")
+	if m:
+		text = m.get_string(1)
+	return "Buldum! %s: %s" % [first.baslik, text]
+
+
+## Konuşmayı hafızaya yazar; mesaj hatırlamaya değerse not olarak da saklar.
+func _remember(user_text: String, reply: String, feel: Dictionary) -> void:
+	memory.add("user", user_text)
+	memory.add("assistant", reply)
+	memory.remember_note(user_text, feel)
+	memory.save()
 
 
 ## Bir olaya kendiliğinden yorum. Yalnızca ayarlarda açıksa ve uzun süredir
@@ -152,19 +358,84 @@ func clear_memory() -> void:
 	memory.clear()
 
 
-func _complete(user_text: String) -> Dictionary:
+func _complete(user_text: String, feel := Emotion.make(Emotion.NEUTRAL, 0)) -> Dictionary:
 	busy = true
 	thinking_started.emit()
 	var opts := build_opts()
-	var system := Personality.build_system_prompt(pack, SaveManager.stats, memory.facts)
+	var system := Personality.build_system_prompt(pack, SaveManager.stats, memory.facts) + Emotion.prompt_hint(feel)
+	if not activity_hint.is_empty():
+		system += "\n" + activity_hint
+	# Hafıza, son mesajın hemen önüne konur: küçük modeller uzun sistem prompt'unun sonunu
+	# kolayca "unutuyor", kullanıcının mesajının yanındaki bilgiye ise dikkat ediyor.
+	var context := memory.build_context(user_text)
+	var follow := memory.follow_up()
 	var messages: Array = memory.history_for_prompt()
-	messages.append({"role": "user", "content": user_text})
-	var res: Dictionary = await _provider().chat(self, system, messages, opts)
+	var content := user_text if context.is_empty() else "%s\n\nKullanıcının yeni mesajı: %s" % [context.strip_edges(), user_text]
+	var image := _screen_image
+	_screen_image = ""
+	if not image.is_empty():
+		# İki adım: 1) model görüntüyü kişiliksiz, sade bir dille tarif eder (kişilik istemi
+		# açıkken küçük modeller ayrıntıyı bırakıp "top oynayalım" diyor); 2) Pati bu tarifi
+		# kendi tarzıyla yorumlar. Tarif yalnızca bu istekte kullanılır, hafızaya yazılmaz.
+		var look_opts := opts.duplicate()
+		look_opts["max_tokens"] = maxi(int(opts.get("max_tokens", 120)), 220)
+		look_opts["structured"] = false
+		var described: Dictionary = await _provider().chat(self, "Ekran görüntülerini kısa ve doğru tarif edersin.",
+			[{"role": "user", "content": _provider().image_content(DESCRIBE_SCREEN, image)}], look_opts)
+		if not described.ok:
+			return await _after_reply(described, opts, user_text, feel, follow, true)
+		content += "\n\n(Kullanıcının ekranında şunlar var: %s)\nBuna sevimli bir dille, ne gördüğünü somut olarak söyleyerek 1-2 cümle yorum yap. Tarifte olmayanı uydurma." % str(described.text).strip_edges().left(700)
+		messages.append({"role": "user", "content": content})
+		var seen: Dictionary = await _provider().chat(self, system, messages, opts)
+		return await _after_reply(seen, opts, user_text, feel, follow, false)
+	messages.append({"role": "user", "content": content})
+	var res := await _chat_with_tools(system, messages, opts, user_text)
+	return await _after_reply(res, opts, user_text, feel, follow, false)
+
+
+func _after_reply(res: Dictionary, opts: Dictionary, user_text: String, feel: Dictionary, follow: String, with_image: bool) -> Dictionary:
 	busy = false
 	if not res.ok:
-		failed.emit(friendly_error(res, opts))
+		var code := int(res.get("code", 0))
+		if with_image and code >= 400 and code < 500:
+			failed.emit("Bu model ekran görüntüsünü göremiyor. Görüntü anlayabilen bir model seç (ör. LM Studio'da Qwen2.5-VL ya da Gemma 3, bulutta Claude veya GPT).")
+		else:
+			failed.emit(friendly_error(res, opts))
 		return {}
-	var parsed := ResponseParser.parse(res.text)
+	var parsed := Emotion.blend(ResponseParser.parse(res.text), feel)
+	if parsed.reply.is_empty() and not str(res.get("tool_summary", "")).is_empty():
+		parsed.reply = str(res.tool_summary)   # model araçtan sonra susarsa aracın özetini söyle
+	# İnternette arandı ama model bulunanı kullanmadıysa, bulunan bilgiyi Pati kendisi söyler.
+	var found: Dictionary = res.get("search_found", {})
+	if found.get("ok", false) and not WebSearch.reply_uses(found, parsed.reply, WebSearch.clean_query(user_text)):
+		parsed.reply = _search_reply(found)
+		parsed.action = "happy"
+	# Model araç gerektiren bir isteği aracı çağırmadan cevapladıysa (küçük modeller saati ya da
+	# hesabı uydurabiliyor) Pati işi kendisi yapar; modelin cevabı yanlışsa onunkini söyler.
+	var task_done := ""
+	if bool(res.get("tools_offered", false)) and not bool(res.get("tools_used", false)):
+		task_done = _task_fallback(user_text)
+		if not task_done.is_empty():
+			parsed.reply = task_done
+	if task_done.is_empty() and bool(res.get("tools_offered", false)) and not bool(res.get("tools_used", false)):
+		var q := PetTools.quick(self, user_text)
+		if not str(q.text).is_empty() and not PetTools.reply_has(parsed.reply, str(q.key)):
+			parsed.reply = str(q.text)
+			tool_used.emit("pati", str(q.text))
+		elif str(q.text).is_empty():
+			var mail: String = await _email_fallback(user_text)
+			if not mail.is_empty():
+				parsed.reply = mail
+	# Hatırlama sorusunda model hafızayı kullanmadıysa notlardan cevap ver.
+	if PetMemory.is_recall(user_text) and not memory.mentions_memory(parsed.reply, user_text):
+		var recalled := memory.recall_answer(user_text)
+		if not recalled.is_empty():
+			parsed.reply = recalled
+			parsed.action = "happy"
+	if not follow.is_empty() and not parsed.reply.is_empty():
+		parsed.reply = "%s %s" % [parsed.reply, follow]
+	if parsed.reply.is_empty() and feel.emotion != Emotion.NEUTRAL:
+		parsed.reply = Emotion.line(feel.emotion)
 	if parsed.reply.is_empty():
 		# Model anlamlı bir cümle kuramadıysa, seçtiği ruh hâline uyan hazır bir cümle söyle.
 		var canned := _canned(canned_category(parsed.action, parsed.mood), "")
@@ -173,6 +444,76 @@ func _complete(user_text: String) -> Dictionary:
 			return {}
 		parsed.reply = canned
 	return parsed
+
+
+## Modelle konuşur; model araç çağırırsa aracı çalıştırıp sonucu geri verir (en fazla
+## PetTools.MAX_ROUNDS tur). Yerel modellerde araçlar yalnızca mesaj gerektiriyorsa sunulur ve
+## araç turunda JSON şeması kapatılır (şema açıkken küçük modeller hiç araç çağırmıyor);
+## araç sonuçları geldikten sonraki son cevap yine şemayla istenir.
+func _chat_with_tools(system: String, messages: Array, opts: Dictionary, user_text: String) -> Dictionary:
+	var provider := _provider()
+	# "İnternette ara" açıkça istendiyse modeli beklemeden ara; sonuçları mesajın yanına koy.
+	# (Küçük modeller aracı çağırmayı sık unutuyor.)
+	# Yerel (küçük) modellerde "nedir / kimdir" sorularında da önceden aranır.
+	var searched := false
+	var found := {}
+	var wants: bool = WebSearch.is_explicit(user_text) or (not is_cloud() and WebSearch.is_hint(user_text))
+	if tools_enabled() and WebSearch.local_enabled() and wants:
+		found = await WebSearch.search(self, WebSearch.clean_query(user_text))
+		tool_used.emit("web_search", WebSearch.summary(found))
+		var last: Dictionary = messages.back()
+		last["content"] = "%s\n\nSoru: %s\nYukarıdaki internet bilgisini kullanarak bu soruya 1-2 cümleyle, kendi sözlerinle cevap ver. Bilgide olmayanı uydurma." % [
+			WebSearch.as_context(found, 1 if not is_cloud() else WebSearch.MAX_RESULTS), user_text]
+		searched = true
+	var native_search: bool = WebSearch.backend() == "claude" and preset().kind == "anthropic" and tools_enabled()
+	var offer := tools_enabled() and provider.supports_tools() and (is_cloud() or PetTools.needs_tools(user_text))
+	if not offer:
+		var plain: Dictionary = await provider.chat(self, system, messages, opts)
+		if searched:
+			plain["search_found"] = found
+		return plain
+	var structured := bool(opts.get("structured", false))
+	var round_opts := opts.duplicate()
+	round_opts["tools"] = PetTools.definitions(not searched, "" if is_cloud() else user_text)
+	round_opts["web_search_native"] = native_search
+	if not is_cloud():
+		round_opts["structured"] = false
+	var summaries: Array[String] = []
+	var used := false
+	var res := {}
+	for round in PetTools.MAX_ROUNDS + 1:
+		res = await provider.chat(self, system, messages, round_opts)
+		var calls: Array = res.get("tool_calls", [])
+		if not res.ok or calls.is_empty():
+			break
+		if round == PetTools.MAX_ROUNDS:
+			break   # model durmadan araç çağırıyor: elimizdekiyle yetin
+		messages.append(res.assistant_message)
+		used = true
+		var results: Array = []
+		var offered: Array = (round_opts.tools as Array).map(func(d: Dictionary) -> String: return d.name)
+		for call in calls:
+			if not str(call.name) in offered:   # modele sunulmamış bir araç: çalıştırma
+				results.append("Bu araç şu an kullanılamıyor.")
+				continue
+			var out: Dictionary = await PetTools.execute_async(self, str(call.name), call.args)
+			results.append(out.content)
+			if not str(out.summary).is_empty():
+				summaries.append(str(out.summary))
+			tool_used.emit(str(call.name), str(out.summary))
+		messages.append_array(provider.tool_result_messages(calls, results))
+		round_opts["structured"] = structured   # son cevap JSON olsun
+	if res.ok:
+		res["tool_summary"] = " ".join(summaries)
+		res["tools_offered"] = true
+		res["tools_used"] = used or searched
+		if searched:
+			res["search_found"] = found
+	elif not summaries.is_empty() and int(res.get("code", 0)) != 0:
+		# Araç çalıştı ama son cevap alınamadı: yine de sonucu söyle.
+		res = BaseProvider.success("")
+		res["tool_summary"] = " ".join(summaries)
+	return res
 
 
 ## Hata kodlarını kullanıcı dostu Türkçe mesajlara çevirir. Anahtar asla görünmez.
@@ -188,7 +529,9 @@ func friendly_error(res: Dictionary, opts: Dictionary) -> String:
 		429:
 			msg = "Çok fazla istek ya da kota doldu, biraz sonra dene."
 		0:
-			if preset().kind == "openai" and not is_cloud():
+			# "Ulaşılamadı" yalnızca gerçekten bağlanılamadıysa; diğer durumlarda asıl sebebi göster.
+			var unreachable := detail.is_empty() or "bağlanılamadı" in detail
+			if unreachable and preset().kind == "openai" and not is_cloud():
 				msg = "Modele ulaşılamadı. Yerel sunucu (ör. LM Studio) açık mı?"
 			else:
 				msg = detail
@@ -200,11 +543,11 @@ func friendly_error(res: Dictionary, opts: Dictionary) -> String:
 
 
 static func canned_category(action: String, mood: int) -> String:
-	if action == "sleep":
+	if action in ["sleep", "sleepy"]:
 		return "sleepy"
 	if mood < 0 or action == "sad":
 		return "sad"
-	if mood > 0 or action in ["happy", "dance", "jump"]:
+	if mood > 0 or action in ["happy", "dance", "jump", "love"]:
 		return "happy"
 	return "poke"
 
