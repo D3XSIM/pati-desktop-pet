@@ -15,6 +15,7 @@ Anthropic taklidi için anahtar olarak "test-key" kullan; başka anahtar 401 dö
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,9 +36,20 @@ FORECAST = {
               "temperature_2m_min": [8.6, 7.9], "precipitation_probability_max": [70, 40], "weather_code": [61, 80]},
 }
 
+# Kurulum dosyası taklidi: /gh/download/ altından iner, özeti "digest" alanında verilir (GitHub gibi).
+SETUP_NAME = "Pati-v9.9.9-windows-setup.exe"
+SETUP_BYTES = b"MZ" + b"pati-sahte-kurulum " * 200
 RELEASES = {
     "D3XSIM/pati-desktop-pet": {"tag_name": "v1.1.0", "name": "Pati 1.1.0",
                                 "html_url": "https://github.com/D3XSIM/pati-desktop-pet/releases/tag/v1.1.0"},
+    "D3XSIM/kurulumlu": {"tag_name": "v9.9.9", "name": "Pati 9.9.9", "html_url": "https://example.invalid/r",
+                         "assets": [
+                             {"name": "Pati-v9.9.9-linux.zip", "size": 10, "digest": "sha256:" + "0" * 64,
+                              "browser_download_url": "http://127.0.0.1:8765/gh/download/Pati-v9.9.9-linux.zip"},
+                             {"name": SETUP_NAME, "size": len(SETUP_BYTES),
+                              "digest": "sha256:" + hashlib.sha256(SETUP_BYTES).hexdigest(),
+                              "browser_download_url": "http://127.0.0.1:8765/gh/download/" + SETUP_NAME},
+                         ]},
 }
 
 TEST_ICS = "\r\n".join([
@@ -154,6 +166,19 @@ class Handler(BaseHTTPRequestHandler):
             if repo not in RELEASES:
                 return self._send(404, {"message": "Not Found"})
             return self._send(200, RELEASES[repo])
+        if path == "/gh/download/" + SETUP_NAME:   # sürüm dosyası (GitHub yönlendirmesi gibi önce 302)
+            self.send_response(302)
+            self.send_header("Location", "/gh/assets/" + SETUP_NAME)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path == "/gh/assets/" + SETUP_NAME:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(SETUP_BYTES)))
+            self.end_headers()
+            self.wfile.write(SETUP_BYTES)
+            return
         if path == "/cal/test.ics":   # özel iCal adresi taklidi
             return self._send_text(200, TEST_ICS, "text/calendar; charset=utf-8")
         if path.startswith("/cal/"):

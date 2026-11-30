@@ -23,6 +23,8 @@ var director: CompanionDirector
 var day_log := DayLog.new()
 var creator_win: CharacterCreator
 var _update_url := ""
+var _update_info := {}
+var _updating := false
 var _summary_check := 30.0
 var focus_label: Label
 var _day_check := 0.0
@@ -132,6 +134,7 @@ func _ready() -> void:
 		pet.say(text, 12.0)
 		pet.emote("surprised", 2.0)
 		chat.add_system(Lang.t("Takvim: %s") % text))
+	Updater.cleanup()
 	get_tree().create_timer(15.0).timeout.connect(_check_update)
 	reactor = ActivityReactor.new()
 	reactor.pet = pet
@@ -507,8 +510,11 @@ func _show_menu(screen_pos: Vector2i) -> void:
 	menu.set_item_text(menu.get_item_index(MenuId.SLEEP), "Uyandır" if pet.sleeping else "Uyut")
 	menu.set_item_checked(menu.get_item_index(MenuId.MODE), pet.is_mascot_mode())
 	menu.set_item_text(menu.get_item_index(MenuId.HIDE), "Göster" if _hidden else "Gizle")
-	menu.set_item_disabled(menu.get_item_index(MenuId.UPDATE), _update_url.is_empty())
-	menu.set_item_text(menu.get_item_index(MenuId.UPDATE), "Yeni sürümü indir" if not _update_url.is_empty() else "Pati güncel")
+	menu.set_item_disabled(menu.get_item_index(MenuId.UPDATE), _update_url.is_empty() or _updating)
+	var update_text := "Pati güncel"
+	if not _update_url.is_empty():
+		update_text = Lang.t("Güncelle (v%s)") % str(_update_info.get("version", "")) 			if Updater.can_self_update(_update_info) else "Yeni sürümü indir"
+	menu.set_item_text(menu.get_item_index(MenuId.UPDATE), update_text)
 	menu.set_item_text(menu.get_item_index(MenuId.COMPANION), "Arkadaşını gönder" if friend
 		else Lang.t("Arkadaşını çağır (%s)") % str(PackLoader.load_pack(_friend_pack_id()).get("name", "?")))
 	menu.set_item_text(menu.get_item_index(MenuId.FOCUS), "Odak modunu bitir" if focus.is_active()
@@ -551,7 +557,9 @@ func _on_menu(id: int) -> void:
 		MenuId.CREATOR:
 			creator_win.open()
 		MenuId.UPDATE:
-			if not _update_url.is_empty():
+			if Updater.can_self_update(_update_info):
+				_self_update()
+			elif not _update_url.is_empty():
 				OS.shell_open(_update_url)
 		MenuId.COMPANION:
 			var friend_id := "" if friend else _friend_pack_id()
@@ -755,7 +763,37 @@ func _check_update() -> void:
 	if not r.ok or not UpdateCheck.is_newer(str(r.version), UpdateCheck.current_version()):
 		return
 	_update_url = str(r.url)
-	_announce(Lang.t("Yeni sürümüm çıktı: v%s! İndirmek için bana sağ tıkla → Yeni sürümü indir.") % r.version, "jump")
+	_update_info = r
+	if Updater.can_self_update(r):
+		_announce(Lang.t("Yeni sürümüm çıktı: v%s! Güncellemek için bana sağ tıkla → Güncelle.") % r.version, "jump")
+	else:
+		_announce(Lang.t("Yeni sürümüm çıktı: v%s! İndirmek için bana sağ tıkla → Yeni sürümü indir.") % r.version, "jump")
+
+
+## Kurulum programıyla kurulmuş Pati'yi günceller: indir → doğrula → kurulumu başlat → kapan.
+## Kurulum bitince Pati yeniden açılır. Bir şey ters giderse sürüm sayfası açılır.
+func _self_update() -> void:
+	if _updating:
+		return
+	_updating = true
+	pet.say(Lang.t("Yeni sürümü indiriyorum, biraz sürebilir…"), 8.0)
+	pet.emote("think", 3.0)
+	var r: Dictionary = await Updater.download(self, _update_info)
+	if not r.ok:
+		_updating = false
+		pet.say(str(r.error) + " " + Lang.t("Sürüm sayfasını açıyorum."), 8.0)
+		pet.emote("sad", 2.0)
+		OS.shell_open(_update_url)
+		return
+	pet.say(Lang.t("Kuruyorum, birazdan yeni hâlimle döneceğim!"), 4.0)
+	pet.emote("wave", 2.0)
+	await get_tree().create_timer(2.0).timeout
+	if Updater.launch(str(r.path)) < 0:
+		_updating = false
+		pet.say(Lang.t("Kurulum başlatılamadı. Sürüm sayfasını açıyorum."), 8.0)
+		OS.shell_open(_update_url)
+		return
+	quit()
 
 
 # ----------------------------------------------------------- Günün özeti

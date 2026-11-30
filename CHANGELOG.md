@@ -2,10 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır ve sürümler [SemVer](https://semver.org/lang/tr/) kullanır.
 
-## [Yayınlanmadı]
+## [1.1.0] - 2026-11-30
 
 ### Eklendi
 
+- **Windows kurulum programı**: `Pati-v1.1.0-windows-setup.exe`. Yönetici izni istemez, Başlat menüsüne kısayol ekler (masaüstü kısayolu isteğe bağlı), "Uygulamalar" listesinden kaldırılabilir. Kaldırınca "açılışta başlat" kaydı da silinir; anılar ve ayarlar kalır. Kaynak: `installer/pati.iss` (Inno Setup).
+- **Otomatik güncelleme**: Kurulum programıyla kurulmuş Pati yeni sürüm çıkınca "Sağ tık → Güncelle" der; basınca kurulum dosyasını indirir, GitHub'ın verdiği SHA-256 özetiyle doğrular (tutmazsa siler ve çalıştırmaz), sessizce kurar ve yeniden açılır. Zip sürümünde sürüm sayfası açılır.
+- **winget paketi** dosyaları: `tools/winget_manifest.py` (`packaging/winget/`).
 - **Top oyunu**: Sağ tık → Oyna ya da topu fareyle tutup fırlat; karakter koşup ağzıyla yakalar, sana getirip bırakır.
 - **Gardırop**: Bere, parti şapkası, taç, fiyonk ve çiçek; proje sahibinin aksesuarlı çizimlerinden (`art/aksesuarlar/`) kesilir (`tools/extract_accessories.py`) ve her pozda başın üstüne ya da kulağın yanına, çizimdeki yerine göre oturur. Kışın kendiliğinden bere takabilir. Sağ tık → Dolap ve başarımlar.
 - **Seviye ve başarımlar**: Sevmek, beslemek, sohbet, top, odak ve görevler XP kazandırır; seviye atladıkça aksesuarların kilidi açılır. 13 başarım (İlk sohbet, Top ustası, Odak ustası, Can dostu…).
@@ -15,7 +18,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır 
 - **Hava durumu** (Open-Meteo, anahtarsız): "İstanbul'da hava nasıl?", "yarın yağmur var mı?"; şemsiye/soğuk/sıcak uyarıları. "Her sabah 8'de hava durumunu söyle" görevi.
 - **Takvim**: Google/Outlook/Apple takviminin gizli iCal adresiyle yaklaşan etkinlikleri söyler, 10 dakika önce hatırlatır. "Takvimimde bugün ne var?"
 - **Pil uyarısı** (dizüstü): %20 ve %10'da uyarır, şarja takınca teşekkür eder.
-- **Güncelleme kontrolü**: Günde bir kez GitHub'a bakar; yeni sürüm varsa söyler ve menüye "Yeni sürümü indir" ekler. Ayarlardan kapatılabilir.
+- **Güncelleme kontrolü**: Günde bir kez GitHub'a bakar; yeni sürüm varsa söyler ve menüye ekler. Ayarlardan kapatılabilir.
 - **İngilizce arayüz**: Ayarlar → Genel → Dil / Language (Otomatik, Türkçe, English). Menüler, pencereler, konuşma balonları, karakterlerin cümleleri İngilizce olur; yapay zekâ İngilizce cevap verir. Çeviri listesi `scripts/i18n/en_strings.gd`, eksik çeviri CI'da yakalanır (`tools/i18n_extract.py --check`).
 - **Karakter yap**: Sağ tık → Karakter yap… Kendi çizimlerini (PNG/WEBP/JPG, büyük ya da piksel art) seç; Pati onları temiz piksel art'a çevirip tüm animasyonlarıyla yeni bir karakter paketi yapar.
 
@@ -24,6 +27,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır 
 - Ekran izleyici artık Windows'un hazır .NET derleyicisiyle küçük bir programa derleniyor: bellek kullanımı ~83 MB'tan ~25 MB'a indi (derleyici yoksa PowerShell'e döner).
 - Tıklanabilir bölge birden fazla parçadan oluşabiliyor (top ve ikinci hayvan için); aradaki masaüstü tıklanabilir kalıyor.
 - JSON olmayan cevaplar (ör. takvim .ics) artık JSON olarak çözülmeye çalışılmıyor.
+- Yayın iş akışı kurulum programını Windows'ta derleyip kurarak ve kaldırarak dener; etiket `project.godot` sürümüyle aynı değilse yayın durur.
 
 ## [1.0.0] - 2026-11-30
 

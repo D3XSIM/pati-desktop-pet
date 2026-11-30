@@ -1,11 +1,12 @@
 name: Release
 
-# "v1.0.0" gibi bir tag atılınca Windows, Linux ve macOS sürümlerini üretip
-# GitHub Release'e ekler:
-#   git tag v1.0.0 && git push origin v1.0.0
+# "v1.1.0" gibi bir tag atılınca Windows, Linux ve macOS sürümlerini ve Windows kurulum
+# programını üretip GitHub Release'e ekler:
+#   git tag v1.1.0 && git push origin v1.1.0
+# Etiket, project.godot'taki sürümle (config/version) aynı olmalı.
 #
-# Pull request'lerde de çalışır: üç platform derlenir ve "artifact" olarak yüklenir,
-# ama yayın yapılmaz. Böylece bir sürüm etiketlenmeden önce derlemenin çalıştığı görülür.
+# Pull request'lerde de çalışır: her şey derlenir, kurulum programı Windows'ta kurulup
+# kaldırılarak denenir ve dosyalar "artifact" olarak yüklenir, ama yayın yapılmaz.
 on:
   push:
     tags: ["v*"]
@@ -20,10 +21,23 @@ permissions:
 
 jobs:
   export:
-    name: Dışa aktar ve yayınla
+    name: Dışa aktar
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Sürümü oku
+        id: version
+        run: |
+          ver=$(grep -Po '^config/version="\K[^"]+' project.godot)
+          echo "Sürüm: $ver"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$ver" ]]; then
+            echo "::error::Etiket ($GITHUB_REF_NAME) project.godot sürümüyle (v$ver) aynı değil"
+            exit 1
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
 
       - name: Godot ve export şablonlarını indir
         run: |
@@ -47,23 +61,100 @@ jobs:
           ./godot --headless --path . --export-release "Windows Desktop" build/windows/Pati.exe
           ./godot --headless --path . --export-release "Linux" build/linux/Pati.x86_64
           ./godot --headless --path . --export-release "macOS" build/macos/Pati.zip
-          ver="${GITHUB_REF_NAME//\//-}"
+          ver="v${{ steps.version.outputs.version }}"
           (cd build/windows && zip -q -r "../../dist/Pati-${ver}-windows.zip" .)
           (cd build/linux && chmod +x Pati.x86_64 && zip -q -r "../../dist/Pati-${ver}-linux.zip" .)
           cp build/macos/Pati.zip "dist/Pati-${ver}-macos.zip"
-          ls -la dist
+          ls -la dist build/windows
 
-      - name: Derlemeleri sakla (deneme)
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: pati-deneme-derlemeleri
+          name: pati-zipler
           path: dist/*
           retention-days: 7
 
-      - name: GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pati-windows-dosyalari
+          path: build/windows/*
+          retention-days: 1
+
+  installer:
+    name: Windows kurulum programı
+    needs: export
+    runs-on: windows-latest
+    env:
+      VER: ${{ needs.export.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pati-windows-dosyalari
+          path: build/windows
+
+      - name: Inno Setup ile derle
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Qp "/DAppVersion=$env:VER" installer\pati.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC hata verdi ($LASTEXITCODE)" }
+          Get-ChildItem dist
+
+      - name: Kurup kaldırarak dene
+        shell: pwsh
+        run: |
+          $setup = "dist\Pati-v$env:VER-windows-setup.exe"
+          $dir = Join-Path $env:RUNNER_TEMP "PatiDeneme"
+          $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Pati.lnk"
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Kurulum çıkış kodu: $($p.ExitCode)" }
+          foreach ($f in @("$dir\Pati.exe", "$dir\unins000.exe", $lnk)) {
+            if (-not (Test-Path $f)) { throw "Kurulumdan sonra yok: $f" }
+          }
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8915A2C5-3F80-4F43-858D-18446DC47CC7}_is1"
+          $shown = (Get-ItemProperty $key).DisplayVersion
+          if ($shown -ne $env:VER) { throw "Programlar listesindeki sürüm yanlış: $shown" }
+          # "Bilgisayar açılınca başlat" kaydı kaldırınca silinmeli
+          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          New-ItemProperty -Path $run -Name PatiDesktopPet -Value "`"$dir\Pati.exe`"" -Force | Out-Null
+          Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path "$dir\Pati.exe"); $i++) { Start-Sleep 1 }
+          Start-Sleep 2
+          foreach ($f in @("$dir\Pati.exe", $lnk, $key)) {
+            if (Test-Path $f) { throw "Kaldırınca silinmedi: $f" }
+          }
+          if ((Get-ItemProperty $run).PSObject.Properties.Name -contains "PatiDesktopPet") { throw "Açılışta başlat kaydı silinmedi" }
+          Write-Host "Kurulum ve kaldırma çalışıyor."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pati-kurulum
+          path: dist/*-setup.exe
+          retention-days: 7
+
+  release:
+    name: Yayınla
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [export, installer]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pati-zipler
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pati-kurulum
+          path: dist
+
+      - run: ls -la dist
+
+      - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
           body_path: RELEASE_NOTES.md

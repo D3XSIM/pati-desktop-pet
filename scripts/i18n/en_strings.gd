@@ -648,4 +648,16 @@ const EN := {
 	"İstanbul": "Istanbul",
 	"Saati SS:DD biçiminde yaz (ör. 09:00).": "Enter the time as HH:MM (e.g. 09:00).",
 	"Kaydedildi. Sonraki çalışma: %s": "Saved. Next run: %s",
+	# --- Kendi kendine güncelleme (updater.gd, main.gd)
+	"Güncelleme adresi beklenen yerde değil, indirmedim.": "The update address isn't where I expected, so I didn't download it.",
+	"GitHub dosyanın özetini vermedi, güvenli olmadığı için indirmedim.": "GitHub didn't give the file's checksum, so I didn't download it to stay safe.",
+	"İndirme başlatılamadı (%s).": "Couldn't start the download (%s).",
+	"Yeni sürüm indirilemedi (%s).": "Couldn't download the new version (%s).",
+	"İndirilen dosya doğrulanamadı (özet tutmuyor), sildim.": "The downloaded file failed verification (checksum mismatch), so I deleted it.",
+	"Güncelle (v%s)": "Update (v%s)",
+	"Yeni sürümüm çıktı: v%s! Güncellemek için bana sağ tıkla → Güncelle.": "My new version is out: v%s! Right-click me → Update to install it.",
+	"Yeni sürümü indiriyorum, biraz sürebilir…": "Downloading the new version, this may take a moment…",
+	"Sürüm sayfasını açıyorum.": "Opening the release page.",
+	"Kuruyorum, birazdan yeni hâlimle döneceğim!": "Installing now, I'll be right back in my new version!",
+	"Kurulum başlatılamadı. Sürüm sayfasını açıyorum.": "Couldn't start the installer. Opening the release page.",
 }

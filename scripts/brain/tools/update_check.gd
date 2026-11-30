@@ -31,8 +31,28 @@ static func latest(brain: Node, repo := DEFAULT_REPO) -> Dictionary:
 		return {"ok": false, "error": Lang.t("GitHub beklenmedik bir yanıt verdi.")}
 	var version := _strip_v(str(data.tag_name))
 	var name := str(data.get("name", "")) if data.get("name") != null else ""
-	return {"ok": true, "version": version, "url": str(data.get("html_url", "")),
-		"name": name if not name.is_empty() else version}
+	var out := {"ok": true, "version": version, "url": str(data.get("html_url", "")),
+		"name": name if not name.is_empty() else version, "setup_url": "", "setup_sha256": "", "setup_size": 0}
+	out.merge(setup_asset(data.get("assets", [])), true)
+	return out
+
+
+## Sürümün Windows kurulum dosyası (…-windows-setup.exe). GitHub her dosya için SHA-256 özeti
+## ("digest": "sha256:…") verir; indirilen dosya bununla doğrulanır. Dönüş: {setup_url, setup_sha256, setup_size}
+static func setup_asset(assets: Variant) -> Dictionary:
+	if typeof(assets) != TYPE_ARRAY:
+		return {}
+	for a: Variant in assets:
+		if typeof(a) != TYPE_DICTIONARY:
+			continue
+		var asset_name := str(a.get("name", "")).to_lower()
+		if not asset_name.ends_with("-windows-setup.exe"):
+			continue
+		var digest := str(a.get("digest", "")) if a.get("digest") != null else ""
+		var sha := digest.substr(7).to_lower() if digest.begins_with("sha256:") else ""
+		return {"setup_url": str(a.get("browser_download_url", "")), "setup_sha256": sha,
+			"setup_size": int(a.get("size", 0))}
+	return {}
 
 
 ## Uygulamanın kendi sürümü (project.godot → application/config/version).
