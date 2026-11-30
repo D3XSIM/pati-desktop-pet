@@ -2,7 +2,7 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır ve sürümler [SemVer](https://semver.org/lang/tr/) kullanır.
 
-## [1.2.0] - 2026-11-30
+## [1.2.0] - 2026-12-01
 
 ### Değişti
 
