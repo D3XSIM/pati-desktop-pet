@@ -35,9 +35,9 @@ Her iş kendi branch'inde yapılır (`feature/...`), Pull Request ile birleştir
 - [x] CI (testler) + Release (Windows / Linux / macOS) iş akışları
 - [x] README için animasyonlu demo (`tools/make_demo.py`)
 - [x] GitHub etiket / milestone / issue betiği (`tools/github_setup.py`)
-- [ ] GitHub deposu ve ilk commit
-- [ ] Gerçek bir yerel modelle (LM Studio) elle test
-- [ ] `v1.0.0` tag'i ve ilk Release
+- [x] GitHub deposu, ilk commit, etiketler, milestone'lar ve issue'lar
+- [ ] Gerçek bir yerel modelle (LM Studio) elle test — #1
+- [ ] `v1.0.0` tag'i ve ilk Release — #2
 
 ## v1 sonrası fikirler (good first issue adayları)
 
