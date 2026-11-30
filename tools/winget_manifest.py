@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = "D3XSIM/pati-desktop-pet"
 PACKAGE = "D3XSIM.Pati"
 PRODUCT_CODE = "{8915A2C5-3F80-4F43-858D-18446DC47CC7}_is1"   # installer/pati.iss AppId + "_is1"
-MANIFEST_VERSION = "1.6.0"
+MANIFEST_VERSION = "1.28.0"
 SCHEMA = "# yaml-language-server: $schema=https://aka.ms/winget-manifest.{kind}.%s.schema.json\n" % MANIFEST_VERSION
 
 

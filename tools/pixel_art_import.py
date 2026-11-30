@@ -152,8 +152,10 @@ def is_bg(c):
     return min(r, g, b) > 228 and max(r, g, b) - min(r, g, b) < 22
 
 
-def convert(path, period=None, verbose=True):
-    """period verilirse ızgara adımı sabitlenir, yalnızca kaydırma aranır."""
+def convert(path, period=None, verbose=True, info=None):
+    """period verilirse ızgara adımı sabitlenir, yalnızca kaydırma aranır.
+    info (sözlük) verilirse kırpma bilgisi yazılır: crop = (sol, üst) ızgara hücresi, grid = (sütun, satır).
+    Animasyon karelerini aynı tuval içindeki yerleriyle hizalamak için kullanılır."""
     w, h, img = read_png(path)
     lo, hi = (period, period) if period else (8, 60)
     px, ox, sx = best_period(edge_profile(img, w, h, 0), lo, hi)
@@ -230,6 +232,9 @@ def convert(path, period=None, verbose=True):
     ys = [j for j in range(rows) if any(out[j])]
     xs = [i for i in range(cols) if any(out[j][i] for j in range(rows))]
     out = [row[min(xs):max(xs) + 1] for row in out[min(ys):max(ys) + 1]]
+    if info is not None:
+        info["crop"] = (min(xs), min(ys))
+        info["grid"] = (cols, rows)
     if verbose:
         print(f"  sonuç: {len(out[0])}x{len(out)} piksel, {len(palette)} renk")
     return out, palette

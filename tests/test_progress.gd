@@ -54,6 +54,13 @@ func test_head_detection_and_accessory() -> void:
 	v.setup(pack, 3)
 	v.set_accessory("tac")
 	assert_true(v._acc != null and v._acc.visible)
+	# Koşma animasyonu kendi beresiyle çizildi (pet.json: "hat": true): taç gizlenir, durunca döner
+	assert_true(bool(pack.animations.walk.get("hat", false)), "walk kendi şapkasıyla çizildi")
+	assert_eq(int(pack.animations.walk.frames), 8, "8 karelik koşma")
+	v.play(&"walk")
+	assert_false(v._acc.visible, "koşarken aksesuar gizlenmeli")
+	v.play(&"idle")
+	assert_true(v._acc.visible, "durunca aksesuar geri gelmeli")
 	v.set_accessory("")
 	assert_true(v._acc == null, "çıkarılınca silinmeli")
 	v.set_accessory("olmayan")

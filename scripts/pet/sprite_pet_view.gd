@@ -16,6 +16,8 @@ var _acc: Sprite2D
 var _acc_sink := 2
 var _acc_dx := 0.0
 var _heads := {}
+## Karakterin kendi şapkasıyla çizildiği animasyonlar (pet.json: "hat": true): aksesuar gizlenir.
+var _hat_anims: Array[StringName] = []
 
 
 func setup(pack: Dictionary, scale: int, _pixel := 1, _outline := false) -> void:
@@ -30,6 +32,13 @@ func setup(pack: Dictionary, scale: int, _pixel := 1, _outline := false) -> void
 	_sprite.animation_changed.connect(_update_accessory)
 	add_child(_sprite)
 	_heads.clear()
+	_hat_anims.clear()
+	var anims: Variant = pack.get("animations", {})
+	if typeof(anims) == TYPE_DICTIONARY:
+		for anim_name: String in anims:
+			var spec: Variant = anims[anim_name]
+			if typeof(spec) == TYPE_DICTIONARY and bool(spec.get("hat", false)):
+				_hat_anims.append(StringName(anim_name))
 	if _acc:
 		move_child(_acc, -1)
 	var fs: Array = pack.get("frame_size", [96, 96])
@@ -108,6 +117,9 @@ func set_accessory(id: String) -> void:
 
 func _update_accessory() -> void:
 	if _acc == null or _sprite == null or _sprite.sprite_frames == null:
+		return
+	if _sprite.animation in _hat_anims:
+		_acc.visible = false
 		return
 	var key := "%s:%d" % [_sprite.animation, _sprite.frame]
 	if not _heads.has(key):
