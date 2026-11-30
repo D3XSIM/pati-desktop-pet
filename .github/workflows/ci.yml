@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  test:
+    name: Testler
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Karakter ve arayüz dosyaları güncel mi?
+        run: |
+          python tools/build_art_packs.py --check
+          python tools/draw_pixel_pets.py --check
+          python tools/build_packs.py --check
+          python tools/generate_ui.py --check
+
+      - name: Godot'yu indir
+        run: |
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q Godot_v*.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Projeyi içe aktar
+        run: timeout 300 ./godot --headless --path . --import || true
+
+      - name: Sahte LLM sunucusunu başlat
+        run: |
+          python tools/mock_llm_server.py &
+          sleep 1
+
+      - name: Testleri çalıştır
+        run: timeout 300 ./godot --headless --path . res://tests/run_tests.tscn

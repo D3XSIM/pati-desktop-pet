@@ -1,0 +1,162 @@
+{
+	"id": "nane",
+	"name": "Nane",
+	"species": "ejderha",
+	"author": "Proje sahibi (kendi tasarımı)",
+	"license": "Tasarımcısına aittir",
+	"walk_speed": 44,
+	"frame_size": [96, 96],
+	"anchor": [48, 91],
+	"shadow": true,
+	"_aciklama": "Pozlar bu klasördeki PNG'lerdir (gerçek piksel boyutunda). Her animasyon, pozlardan kare listesidir. Kare seçenekleri: dy (yukarı/aşağı kaydırma), dx (sağa/sola), breath (nefes: gövde 1 piksel çöker), fx (zzz | hearts | notes | dots | spark) ve fx_frame. Değiştirince: python tools/build_art_packs.py",
+	"animations": {
+		"idle": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "oturuyor" },
+				{ "pose": "oturuyor", "breath": true }
+			]
+		},
+		"blink": {
+			"fps": 3,
+			"loop": false,
+			"frames": [
+				{ "pose": "goz_kirpiyor" }
+			]
+		},
+		"look": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "yandan" },
+				{ "pose": "yandan", "breath": true }
+			]
+		},
+		"walk": {
+			"fps": 6,
+			"loop": true,
+			"frames": [
+				{ "pose": "ucuyor", "dy": -3 },
+				{ "pose": "ucuyor", "dy": -5 },
+				{ "pose": "ucuyor", "dy": -6 },
+				{ "pose": "ucuyor", "dy": -4 }
+			]
+		},
+		"crouch": {
+			"fps": 4,
+			"loop": true,
+			"frames": [
+				{ "pose": "oyun_daveti" }
+			]
+		},
+		"jump": {
+			"fps": 8,
+			"loop": false,
+			"frames": [
+				{ "pose": "oyun_daveti" },
+				{ "pose": "seviniyor", "dy": -3 },
+				{ "pose": "seviniyor", "dy": -5 },
+				{ "pose": "ucuyor", "dy": -3 }
+			]
+		},
+		"fall": {
+			"fps": 6,
+			"loop": true,
+			"frames": [
+				{ "pose": "saskin", "dy": -2 },
+				{ "pose": "saskin", "dy": -2, "dx": 1 }
+			]
+		},
+		"dragged": {
+			"fps": 5,
+			"loop": true,
+			"frames": [
+				{ "pose": "saskin", "dx": -1 },
+				{ "pose": "saskin", "dx": 1 }
+			]
+		},
+		"sit": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "utangac" },
+				{ "pose": "utangac", "breath": true }
+			]
+		},
+		"sleep": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "uyuyor", "fx": "zzz", "fx_frame": 0, "breath": false },
+				{ "pose": "uyuyor", "fx": "zzz", "fx_frame": 1, "breath": true },
+				{ "pose": "uyuyor", "fx": "zzz", "fx_frame": 2, "breath": false },
+				{ "pose": "uyuyor", "fx": "zzz", "fx_frame": 3, "breath": true }
+			]
+		},
+		"happy": {
+			"fps": 8,
+			"loop": true,
+			"frames": [
+				{ "pose": "seviniyor", "dy": 0, "fx": "hearts", "fx_frame": 0 },
+				{ "pose": "seviniyor", "dy": -3, "fx": "hearts", "fx_frame": 1 },
+				{ "pose": "seviniyor", "dy": -5, "fx": "hearts", "fx_frame": 2 },
+				{ "pose": "seviniyor", "dy": -3, "fx": "hearts", "fx_frame": 3 }
+			]
+		},
+		"talk": {
+			"fps": 6,
+			"loop": true,
+			"frames": [
+				{ "pose": "oturuyor" },
+				{ "pose": "oturuyor", "breath": true }
+			]
+		},
+		"dance": {
+			"fps": 5,
+			"loop": true,
+			"frames": [
+				{ "pose": "seviniyor", "fx": "notes", "fx_frame": 0 },
+				{ "pose": "oyun_daveti", "fx": "notes", "fx_frame": 1 },
+				{ "pose": "seviniyor", "dy": -3, "fx": "notes", "fx_frame": 2 },
+				{ "pose": "ucuyor", "dy": -3, "fx": "notes", "fx_frame": 3 }
+			]
+		},
+		"think": {
+			"fps": 3,
+			"loop": true,
+			"frames": [
+				{ "pose": "saskin", "fx": "dots", "fx_frame": 1 },
+				{ "pose": "saskin", "fx": "dots", "fx_frame": 2 },
+				{ "pose": "saskin", "fx": "dots", "fx_frame": 3 },
+				{ "pose": "saskin", "fx": "dots", "fx_frame": 0 }
+			]
+		},
+		"wave": {
+			"fps": 4,
+			"loop": true,
+			"frames": [
+				{ "pose": "el_salliyor", "fx": "spark", "fx_frame": 0 },
+				{ "pose": "el_salliyor", "breath": true, "fx": "spark", "fx_frame": 1 },
+				{ "pose": "el_salliyor", "fx": "spark", "fx_frame": 2 },
+				{ "pose": "el_salliyor", "breath": true, "fx": "spark", "fx_frame": 1 }
+			]
+		}
+	},
+	"personality": "Nane adında, nane yeşili, minik ve meraklı bir bebek ejderhasın. Henüz ateş püskürtemiyorsun; denediğinde sadece hapşırıp kıvılcım çıkarıyorsun. Kanatların küçük ama uçmayı çok seviyorsun. Kısa, neşeli ve biraz övüngen konuşursun; arada 'rawr!' dersin. En sevdiğin yiyecek çilekli kurabiye.",
+	"phrases": {
+		"greet": ["Rawr! Hoş geldin!", "Seni bekliyordum, kanatlarımı bile çırptım!", "Selam! Bugün uçmayı denedim, neredeyse başarıyordum."],
+		"hungry": ["Karnım guruldadı... yoksa bu bir kükreme miydi?", "Bir çilekli kurabiye olsa ne güzel olurdu.", "Ejderhalar da acıkır, biliyor musun?"],
+		"fed": ["Rawr, nefis!", "Teşekkürler! Şimdi biraz daha büyüdüm sanki.", "Mmm, ateş gücüm doldu!"],
+		"petted": ["Hihi, pullarım gıdıklanıyor!", "Boynuzlarımın arası en güzel yer!", "Rawr... mırr?"],
+		"play": ["Yakala beni, uçuyorum!", "Ejderha oyunu zamanı!", "Hazine avına çıkalım mı?"],
+		"sleepy": ["Kanatlarım yoruldu...", "Biraz kestireceğim, hazinemi koru.", "Haaa... rüyamda uçacağım."],
+		"wake": ["Rawr! Uyandım!", "Rüyamda koca bir dağın üstünden uçtum!", "Günaydın! Hazinem yerinde mi?"],
+		"happy": ["Bugün harika bir gün!", "Kanatlarım mutluluktan çırpınıyor!", "Seninle olmak çok güzel!"],
+		"sad": ["Biraz yalnız hissediyorum...", "Benimle oynar mısın?", "Ejderhalar da bazen üzülür..."],
+		"bored": ["Sıkıldım... bir yerleri yakmayayım bari.", "Hadi bir maceraya çıkalım!", "Bu ekranın köşesi bir mağaraya benziyor."],
+		"poke": ["Rawr!", "Gıdıklanıyorum!", "Hey, pullarıma dokunma!"],
+		"thrown": ["Uçuyorum! Gerçekten uçuyorum!", "Kanatlarım açılsın!", "Wiii!"],
+		"no_brain": ["Rawr? (Şu an düşünemiyorum, ayarlardan bir model bağla.)", "Kafamın içi duman ama kalbim sıcacık!"]
+	}
+}

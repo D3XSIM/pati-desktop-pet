@@ -1,0 +1,163 @@
+{
+	"id": "kuki",
+	"name": "Kuki",
+	"species": "köpek",
+	"author": "Proje sahibi (kendi tasarımı)",
+	"license": "Tasarımcısına aittir",
+	"walk_speed": 42,
+	"frame_size": [96, 96],
+	"anchor": [48, 91],
+	"shadow": true,
+	"icon": true,
+	"_aciklama": "Pozlar bu klasördeki PNG'lerdir (gerçek piksel boyutunda). Her animasyon, pozlardan kare listesidir. Kare seçenekleri: dy (yukarı/aşağı kaydırma), dx (sağa/sola), breath (nefes: gövde 1 piksel çöker), fx (zzz | hearts | notes | dots | spark) ve fx_frame. Değiştirince: python tools/build_art_packs.py",
+	"animations": {
+		"idle": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "oturuyor" },
+				{ "pose": "oturuyor", "breath": true }
+			]
+		},
+		"blink": {
+			"fps": 3,
+			"loop": false,
+			"frames": [
+				{ "pose": "goz_kirpiyor" }
+			]
+		},
+		"look": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "utangac" },
+				{ "pose": "utangac", "breath": true }
+			]
+		},
+		"walk": {
+			"fps": 8,
+			"loop": true,
+			"frames": [
+				{ "pose": "kosuyor" },
+				{ "pose": "kosuyor", "dy": -2 },
+				{ "pose": "kosuyor", "dy": -3 },
+				{ "pose": "kosuyor", "dy": -1 }
+			]
+		},
+		"crouch": {
+			"fps": 4,
+			"loop": true,
+			"frames": [
+				{ "pose": "oyun_daveti" }
+			]
+		},
+		"jump": {
+			"fps": 8,
+			"loop": false,
+			"frames": [
+				{ "pose": "oyun_daveti" },
+				{ "pose": "seviniyor", "dy": -3 },
+				{ "pose": "seviniyor", "dy": -5 },
+				{ "pose": "kosuyor", "dy": -2 }
+			]
+		},
+		"fall": {
+			"fps": 6,
+			"loop": true,
+			"frames": [
+				{ "pose": "saskin", "dy": -2 },
+				{ "pose": "saskin", "dy": -2, "dx": 1 }
+			]
+		},
+		"dragged": {
+			"fps": 5,
+			"loop": true,
+			"frames": [
+				{ "pose": "saskin", "dx": -1 },
+				{ "pose": "saskin", "dx": 1 }
+			]
+		},
+		"sit": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "utangac" },
+				{ "pose": "utangac", "breath": true }
+			]
+		},
+		"sleep": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "uyuyor", "fx": "zzz", "fx_frame": 0, "breath": false },
+				{ "pose": "uyuyor", "fx": "zzz", "fx_frame": 1, "breath": true },
+				{ "pose": "uyuyor", "fx": "zzz", "fx_frame": 2, "breath": false },
+				{ "pose": "uyuyor", "fx": "zzz", "fx_frame": 3, "breath": true }
+			]
+		},
+		"happy": {
+			"fps": 8,
+			"loop": true,
+			"frames": [
+				{ "pose": "seviniyor", "dy": 0, "fx": "hearts", "fx_frame": 0 },
+				{ "pose": "seviniyor", "dy": -3, "fx": "hearts", "fx_frame": 1 },
+				{ "pose": "seviniyor", "dy": -5, "fx": "hearts", "fx_frame": 2 },
+				{ "pose": "seviniyor", "dy": -3, "fx": "hearts", "fx_frame": 3 }
+			]
+		},
+		"talk": {
+			"fps": 6,
+			"loop": true,
+			"frames": [
+				{ "pose": "oturuyor" },
+				{ "pose": "oturuyor", "breath": true }
+			]
+		},
+		"dance": {
+			"fps": 5,
+			"loop": true,
+			"frames": [
+				{ "pose": "seviniyor", "fx": "notes", "fx_frame": 0 },
+				{ "pose": "oyun_daveti", "fx": "notes", "fx_frame": 1 },
+				{ "pose": "seviniyor", "dy": -3, "fx": "notes", "fx_frame": 2 },
+				{ "pose": "kosuyor", "dy": -2, "fx": "notes", "fx_frame": 3 }
+			]
+		},
+		"think": {
+			"fps": 3,
+			"loop": true,
+			"frames": [
+				{ "pose": "saskin", "fx": "dots", "fx_frame": 1 },
+				{ "pose": "saskin", "fx": "dots", "fx_frame": 2 },
+				{ "pose": "saskin", "fx": "dots", "fx_frame": 3 },
+				{ "pose": "saskin", "fx": "dots", "fx_frame": 0 }
+			]
+		},
+		"wave": {
+			"fps": 4,
+			"loop": true,
+			"frames": [
+				{ "pose": "seviniyor", "fx": "spark", "fx_frame": 0 },
+				{ "pose": "seviniyor", "dy": -2, "fx": "spark", "fx_frame": 1 },
+				{ "pose": "seviniyor", "fx": "spark", "fx_frame": 2 },
+				{ "pose": "seviniyor", "dy": -2, "fx": "spark", "fx_frame": 1 }
+			]
+		}
+	},
+	"personality": "Kuki adında neşeli, enerjik ve biraz yaramaz bir Shiba köpeğisin. Kullanıcının ekranında yaşıyorsun. Kısa, sevimli ve coşkulu konuşursun; arada 'hav!' dersin. Top oynamaya ve kemiklere bayılırsın.",
+	"phrases": {
+		"greet": ["Hav! Hoş geldin!", "Seni bekliyordum!", "Kuyruğum seni görünce sallanmaya başladı!"],
+		"hungry": ["Karnım guruldadı...", "Bir kemik olsa ne güzel olurdu.", "Mama saati mi?"],
+		"fed": ["Hav hav, nefis!", "Teşekkürler!", "Kemik gibisi yok!"],
+		"petted": ["Hıh hıh, çok güzel!", "Kulaklarımın arkası!", "Bir daha!"],
+		"play": ["Top at, top at!", "Yakala beni!", "Hav! Oyun zamanı!"],
+		"sleepy": ["Gözlerim kapanıyor...", "Biraz kestireceğim.", "Esneme... hıııh."],
+		"wake": ["Uyandım! Ne kaçırdım?", "Rüyamda koca bir kemik gördüm!", "Günaydın!"],
+		"happy": ["Bugün harika bir gün!", "Seni çok seviyorum!", "Mutluluktan zıplıyorum!"],
+		"sad": ["Biraz yalnız hissediyorum...", "Benimle oynar mısın?", "Mızz..."],
+		"bored": ["Sıkıldım...", "Hadi yürüyüşe çıkalım!", "Top nerede?"],
+		"poke": ["Hav!", "Gıdıklanıyorum!", "Hı?"],
+		"thrown": ["Uçuyoruuum!", "Yavaş ol!", "Başım döndü..."],
+		"no_brain": ["Hav? (Şu an düşünemiyorum, ayarlardan bir model bağla.)", "Kafam boş ama kalbim dolu!"]
+	}
+}

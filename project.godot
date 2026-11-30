@@ -1,0 +1,47 @@
+; Pati - yapay zekâlı masaüstü evcil hayvanı
+; Bu dosya Godot tarafından da düzenlenebilir.
+
+config_version=5
+
+[application]
+
+config/name="Pati"
+config/description="Ekranında yaşayan piksel art masaüstü evcil hayvanı. İstersen kendi yerel modelinle ya da API anahtarınla konuşur."
+config/version="1.0.0"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.png"
+run/low_processor_mode=true
+run/max_fps=30
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 0)
+
+[autoload]
+
+Settings="*res://scripts/save/settings.gd"
+SaveManager="*res://scripts/save/save_manager.gd"
+PackLoader="*res://scripts/packs/pack_loader.gd"
+Brain="*res://scripts/brain/brain.gd"
+
+[display]
+
+window/size/viewport_width=320
+window/size/viewport_height=240
+window/size/borderless=true
+window/size/always_on_top=true
+window/size/transparent=true
+window/per_pixel_transparency/allowed=true
+window/subwindows/embed_subwindows=false
+window/energy_saving/keep_screen_on=false
+
+[physics]
+
+common/physics_ticks_per_second=30
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true
+viewport/transparent_background=true

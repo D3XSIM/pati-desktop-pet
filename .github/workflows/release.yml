@@ -1,0 +1,55 @@
+name: Release
+
+# "v1.0.0" gibi bir tag atılınca Windows, Linux ve macOS sürümlerini üretip
+# GitHub Release'e ekler:
+#   git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    name: Dışa aktar ve yayınla
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot ve export şablonlarını indir
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mv templates/* "$dest/"
+
+      - name: Projeyi içe aktar
+        run: timeout 300 ./godot --headless --path . --import || true
+
+      - name: Dışa aktar
+        run: |
+          mkdir -p build/windows build/linux build/macos dist
+          ./godot --headless --path . --export-release "Windows Desktop" build/windows/Pati.exe
+          ./godot --headless --path . --export-release "Linux" build/linux/Pati.x86_64
+          ./godot --headless --path . --export-release "macOS" build/macos/Pati.zip
+          ver="${GITHUB_REF_NAME}"
+          (cd build/windows && zip -q -r "../../dist/Pati-${ver}-windows.zip" .)
+          (cd build/linux && chmod +x Pati.x86_64 && zip -q -r "../../dist/Pati-${ver}-linux.zip" .)
+          cp build/macos/Pati.zip "dist/Pati-${ver}-macos.zip"
+          ls -la dist
+
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
