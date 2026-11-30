@@ -93,6 +93,23 @@ jobs:
           name: pati-windows-dosyalari
           path: build/windows
 
+      - name: Pati.exe kendi adını ve sürümünü taşıyor mu?
+        shell: pwsh
+        run: |
+          $info = (Get-Item build\windows\Pati.exe).VersionInfo
+          $info | Format-List ProductName, FileDescription, CompanyName, FileVersion, ProductVersion
+          if ($info.ProductName -ne "Pati") { throw "Ürün adı 'Pati' değil: '$($info.ProductName)' (simge ve sürüm bilgisi exe'ye yazılmamış)" }
+          if (-not $info.FileVersion.StartsWith($env:VER)) { throw "Dosya sürümü $env:VER değil: $($info.FileVersion)" }
+          Add-Type -AssemblyName System.Drawing
+          New-Item -ItemType Directory -Force dist | Out-Null
+          [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path build\windows\Pati.exe).Path).ToBitmap().Save("$PWD\dist\exe-simgesi.png", [System.Drawing.Imaging.ImageFormat]::Png)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pati-exe-simgesi
+          path: dist/exe-simgesi.png
+          retention-days: 7
+
       - name: Inno Setup ile derle
         shell: pwsh
         run: |

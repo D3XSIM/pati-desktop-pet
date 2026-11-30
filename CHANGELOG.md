@@ -2,6 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır ve sürümler [SemVer](https://semver.org/lang/tr/) kullanır.
 
+## [1.1.1] - 2026-11-30
+
+### Düzeltildi
+
+- **Windows'ta Pati.exe artık kendi simgesini ve adını taşıyor.** Önceki sürümlerde exe'de Godot'nun simgesi ve "Godot Engine" adı kalıyordu; Başlat menüsü kısayolunda ve Görev Yöneticisi'nde öyle görünüyordu. Dosya özelliklerinde sürüm de artık doğru yazıyor.
+- Yayın iş akışı exe'nin adını ve sürümünü denetliyor; yanlışsa yayın durur.
+
 ## [1.1.0] - 2026-11-30
 
 ### Eklendi
