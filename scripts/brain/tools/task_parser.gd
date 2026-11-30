@@ -49,6 +49,10 @@ static func parse(text: String) -> Dictionary:
 			params.prompt = _strip_schedule(text)
 		"ask":
 			params.prompt = _strip_schedule(text)
+		"weather":
+			var m := _re("([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})'?(?:da|de|ta|te|nın|nin|un|ün)(?![a-zçğıöşü])").search(text)
+			if m and not m.get_string(1) in ["Her", "Hafta", "Bugün", "Yarın"]:
+				params.city = m.get_string(1)
 	return {"action": action, "params": params, "schedule": schedule}
 
 
@@ -57,6 +61,10 @@ static func _norm(text: String) -> String:
 
 
 static func _action(text: String) -> String:
+	if PetTools.is_weather_request(text) and not _re("(?i)(hat[ıi]rlat)").search(text):
+		return "weather"
+	if PetTools.is_calendar_request(text) and not _re("(?i)(hat[ıi]rlat)").search(text):
+		return "calendar"
 	if PetTools.is_email_request(text):
 		if _re(PetTools.EMAIL_SEND_PATTERN).search(text):
 			return "draft_email"

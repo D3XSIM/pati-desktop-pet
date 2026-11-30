@@ -6,6 +6,7 @@ const PATH := "user://save.json"
 const AUTOSAVE_SECONDS := 60.0
 
 var stats := PetStats.new()
+var progress := PetProgress.new()
 ## Uygulama kapalıyken geçen süre (saniye). Açılışta bir kez hesaplanır.
 var offline_seconds := 0.0
 
@@ -37,6 +38,8 @@ func load_game() -> void:
 		push_warning("Kayıt dosyası bozuk, yeni başlanıyor.")
 		return
 	stats = PetStats.from_dict(data.get("stats", {}))
+	if typeof(data.get("progress")) == TYPE_DICTIONARY:
+		progress = PetProgress.from_dict(data.progress)
 	var saved_at := float(data.get("saved_at", 0))
 	if saved_at > 0:
 		offline_seconds = maxf(0.0, Time.get_unix_time_from_system() - saved_at)
@@ -47,6 +50,7 @@ func save_game() -> void:
 	var data := {
 		"version": 1,
 		"stats": stats.to_dict(),
+		"progress": progress.to_dict(),
 		"saved_at": Time.get_unix_time_from_system(),
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)

@@ -20,8 +20,10 @@ const SESSION_GAP := 3 * 3600     # bu kadar ara verilince yeni bir konuşma say
 
 ## Hatırlamaya değer duygular (sevgi, dans, yorgunluk gibi anlık şeyler değil).
 const MEMORABLE_EMOTIONS := ["sad", "happy", "scared", "angry", "excited"]
+# i18n-skip-begin (modele giden hafıza metinleri)
 const EMOTION_TR := {"sad": "üzgündü", "happy": "mutluydu", "scared": "endişeliydi",
 	"angry": "sinirliydi", "excited": "heyecanlıydı"}
+# i18n-skip-end
 
 ## Kendinden bahsettiği cümleler: yaş, şehir, okul, iş, sevdikleri, hayvanları, planları...
 const SELF_PATTERN := "(?i)(yaşındayım|yaşıyorum|oturuyorum|öğrenciyim|sınıf|okuyorum|okulum|çalışıyorum|mesleğim|işim|en sevdiğim|favori|sevmiyorum|nefret ediyorum|\\p{L}+(y[ıiuü]|[ıiuü]) (çok )?seviyorum|doğum günüm|yarın|haftaya|benim (bir )?\\p{L}+|\\p{L}+(ım|im|um|üm|m) var|\\p{L}+(ımın|imin|umun|ümün|mın|min|mun|mün|nın|nin) ad[ıi]|i live|my favorite|i have a|i'?m a)"
@@ -79,7 +81,7 @@ func remember_facts(text: String) -> void:
 	m = RegEx.create_from_string("([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,20})'?(?:da|de|ta|te) (?:yaşıyorum|oturuyorum)").search(text)
 	if m == null:
 		m = RegEx.create_from_string("(?i)i live in ([A-Za-z]{3,20})").search(text)
-	if m and not m.get_string(1) in ["Bura", "Ora", "Şura", "Here"]:
+	if m and not m.get_string(1) in ["Bura", "Ora", "Şura", "Here"]:  # i18n-skip
 		facts["city"] = _capitalize(m.get_string(1))
 
 
@@ -108,7 +110,7 @@ static func memorable_part(text: String, emotion := "neutral") -> String:
 	if clean.length() < 8:
 		return ""
 	var norm := Emotion.normalize(clean)
-	if "seni sev" in norm or "seni çok sev" in norm:
+	if "seni sev" in norm or "seni çok sev" in norm:  # i18n-skip
 		return ""   # Pati'ye sevgi sözü kalıcı bir bilgi değil
 	var self_re := RegEx.create_from_string(SELF_PATTERN)
 	var emotional := emotion in MEMORABLE_EMOTIONS
@@ -129,6 +131,7 @@ static func memorable_part(text: String, emotion := "neutral") -> String:
 # ------------------------------------------------------------ Hatırlama
 
 ## Sistem prompt'una eklenecek hafıza bölümü. Hatırlanacak bir şey yoksa "".
+# i18n-skip-begin (modele gider)
 func build_context(user_text: String, t := -1) -> String:
 	var stamp := now() if t < 0 else t
 	var recall := RegEx.create_from_string(RECALL_PATTERN).search(user_text) != null
@@ -167,6 +170,7 @@ func build_context(user_text: String, t := -1) -> String:
 	if recall:
 		tail = "Kullanıcı geçmişi soruyor: yukarıdakilerden hatırladıklarını söyle. Listede olmayan bir şeyi hatırlıyormuş gibi yapma."
 	return "\n".join([head] + lines + [tail])
+# i18n-skip-end
 
 
 ## Şu anki mesajla ilgili ve en yeni notları (eskiden yeniye sıralı) seçer.
@@ -260,21 +264,21 @@ static func relative_time(t: int, at: int) -> String:
 		return ""
 	var d := maxi(at - t, 0)
 	if d < 3600:
-		return "az önce"
+		return Lang.t("az önce")
 	var day_t := Time.get_date_dict_from_unix_time(t)
 	var day_now := Time.get_date_dict_from_unix_time(at)
 	var days := int((Time.get_unix_time_from_datetime_dict(day_now) - Time.get_unix_time_from_datetime_dict(day_t)) / 86400)
 	if days == 0:
-		return "bugün"
+		return Lang.t("bugün")
 	if days == 1:
-		return "dün"
+		return Lang.t("dün")
 	if days < 7:
-		return "%d gün önce" % days
+		return Lang.t("%d gün önce") % days
 	if days < 30:
-		return "%d hafta önce" % (days / 7)
+		return Lang.t("%d hafta önce") % (days / 7)
 	if days < 365:
-		return "%d ay önce" % (days / 30)
-	return "%d yıl önce" % (days / 365)
+		return Lang.t("%d ay önce") % (days / 30)
+	return Lang.t("%d yıl önce") % (days / 365)
 
 
 static func _short(text: String) -> String:
@@ -306,15 +310,15 @@ func recall_answer(user_text: String, t := -1) -> String:
 	for n in notes:
 		if _overlap(words, keywords(n.text)) > 0:
 			best.append(n)
-	if best.is_empty():           # genel soru ("neleri hatırlıyorsun?"): en yeni iki not
+	if best.is_empty():           # genel soru: en yeni iki not
 		best = notes.slice(maxi(0, notes.size() - 2))
 	else:
 		best = best.slice(maxi(0, best.size() - 1))
 	var parts: Array[String] = []
 	for n in best:
 		var when := relative_time(int(n.t), stamp)
-		parts.append("%s\"%s\" demiştin" % [when + " " if not when.is_empty() else "", str(n.text).trim_suffix(".")])
-	return "Hatırlıyorum! " + ", ".join(parts) + "."
+		parts.append(Lang.t("%s\"%s\" demiştin") % [when + " " if not when.is_empty() else "", str(n.text).trim_suffix(".")])
+	return Lang.t("Hatırlıyorum! %s.") % ", ".join(parts)
 
 
 ## Cevap, hatırlanan notlardan en az birinin anahtar kelimesini içeriyor mu?
@@ -341,8 +345,10 @@ func follow_up(t := -1) -> String:
 			break
 		n["asked"] = true
 		var when := relative_time(int(n.t), stamp)
-		return "%s\"%s\" demiştin. Şimdi nasılsın, ne oldu?" % [
-			_capitalize(when) + " bana " if not when.is_empty() else "Bana ", str(n.text).trim_suffix(".")]
+		var lead := (_capitalize(when) + " bana " if not when.is_empty() else "Bana ")  # i18n-skip
+		if Lang.is_en():
+			lead = (_capitalize(when) + " you told me " if not when.is_empty() else "You told me ")
+		return Lang.t("%s\"%s\" demiştin. Şimdi nasılsın, ne oldu?") % [lead, str(n.text).trim_suffix(".")]
 	return ""
 
 
@@ -381,7 +387,7 @@ func _session_title(s: Dictionary) -> String:
 	for i in range(int(s.from), int(s.to) + 1):
 		if history[i].role == "user":
 			return _short(str(history[i].content)).left(48)
-	return "(sohbet)"
+	return Lang.t("(sohbet)")
 
 
 ## Bir sohbetteki kullanıcı mesajlarının anahtar kelimeleri.
@@ -439,16 +445,16 @@ func search_sessions(all: Array[Dictionary], query: String) -> Array[int]:
 ## Sohbet listesinde gösterilecek tarih: "Bugün 19:40", "Dün 21:05", "28 Kasım 14:10".
 static func session_label(t: int, at := -1) -> String:
 	if t <= 0:
-		return "Eski"
+		return Lang.t("Eski")
 	var ref := now() if at < 0 else at
 	var d := Time.get_datetime_dict_from_unix_time(t + Reminders.tz_offset())
 	var hm := "%02d:%02d" % [d.hour, d.minute]
 	var days := _local_day(ref) - _local_day(t)
 	if days == 0:
-		return "Bugün " + hm
+		return Lang.t("Bugün %s") % hm
 	if days == 1:
-		return "Dün " + hm
-	var label := "%d %s" % [d.day, TimeInfo.MONTHS[int(d.month) - 1]]
+		return Lang.t("Dün %s") % hm
+	var label := "%d %s" % [d.day, Lang.t(TimeInfo.MONTHS[int(d.month) - 1])]
 	if days > 300:
 		label += " %d" % d.year
 	return label + " " + hm

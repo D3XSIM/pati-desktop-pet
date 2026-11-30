@@ -82,7 +82,7 @@ func can_send() -> bool:
 ## Okunmamış postaların başlıkları (en yeni önce). Dönüş: {ok, error, total, mails: [{uid, from, subject, date}]}
 func check_unread(limit := 5) -> Dictionary:
 	if not is_configured():
-		return {"ok": false, "error": "E-posta ayarlanmamış (Ayarlar → E-posta)."}
+		return {"ok": false, "error": Lang.t("E-posta ayarlanmamış (Ayarlar → E-posta).")}
 	var err := _open(imap_host, imap_port, use_tls)
 	if not err.is_empty():
 		return {"ok": false, "error": err}
@@ -90,14 +90,14 @@ func check_unread(limit := 5) -> Dictionary:
 	var greet := _read_line()
 	if not greet.begins_with("* OK"):
 		_close()
-		return {"ok": false, "error": "IMAP sunucusu cevap vermedi."}
+		return {"ok": false, "error": Lang.t("IMAP sunucusu cevap vermedi.")}
 	var login := _imap("a1", "LOGIN %s %s" % [_quote(address), _quote(password)])
 	if not login.ok:
 		_close()
-		return {"ok": false, "error": "Giriş yapılamadı. Adresi ve uygulama şifresini kontrol et."}
+		return {"ok": false, "error": Lang.t("Giriş yapılamadı. Adresi ve uygulama şifresini kontrol et.")}
 	if not _imap("a2", "EXAMINE INBOX").ok:
 		_close()
-		return {"ok": false, "error": "Gelen kutusu açılamadı."}
+		return {"ok": false, "error": Lang.t("Gelen kutusu açılamadı.")}
 	var search := _imap("a3", "UID SEARCH UNSEEN")
 	var uids: Array[int] = []
 	for line: String in search.lines:
@@ -154,7 +154,7 @@ static func parse_fetch(lines: Array[String], literals: Array[PackedByteArray]) 
 		li += 1
 		out.append({"uid": int(uid_m.get_string(1)) if uid_m else 0,
 			"from": display_name(str(headers.get("from", ""))),
-			"subject": str(headers.get("subject", "(konu yok)")),
+			"subject": str(headers.get("subject", Lang.t("(konu yok)"))),
 			"date": str(headers.get("date", ""))})
 	return out
 
@@ -256,15 +256,15 @@ static func _quote(s: String) -> String:
 ## E-posta gönderir. Dönüş: {ok, error}
 func send(to: String, subject: String, body: String) -> Dictionary:
 	if not can_send():
-		return {"ok": false, "error": "E-posta gönderme ayarlanmamış (Ayarlar → E-posta)."}
+		return {"ok": false, "error": Lang.t("E-posta gönderme ayarlanmamış (Ayarlar → E-posta).")}
 	var recipients: Array[String] = []
 	for r in to.replace(";", ",").split(",", false):
 		var addr := r.strip_edges()
 		if not valid_address(addr):
-			return {"ok": false, "error": "Geçersiz alıcı adresi: %s" % addr}
+			return {"ok": false, "error": Lang.t("Geçersiz alıcı adresi: %s") % addr}
 		recipients.append(addr)
 	if recipients.is_empty():
-		return {"ok": false, "error": "Alıcı adresi yok."}
+		return {"ok": false, "error": Lang.t("Alıcı adresi yok.")}
 	var implicit_tls := use_tls and smtp_port == 465
 	var err := _open(smtp_host, smtp_port, implicit_tls)
 	if not err.is_empty():
@@ -275,12 +275,12 @@ func send(to: String, subject: String, body: String) -> Dictionary:
 			_send_line(st[0])
 		if _smtp_code() != st[1]:
 			_close()
-			return {"ok": false, "error": "SMTP sunucusu beklenen cevabı vermedi."}
+			return {"ok": false, "error": Lang.t("SMTP sunucusu beklenen cevabı vermedi.")}
 	if use_tls and not implicit_tls:
 		_send_line("STARTTLS")
 		if _smtp_code() != 220:
 			_close()
-			return {"ok": false, "error": "Sunucu şifreli bağlantıyı (STARTTLS) kabul etmedi."}
+			return {"ok": false, "error": Lang.t("Sunucu şifreli bağlantıyı (STARTTLS) kabul etmedi.")}
 		var tls_err := _start_tls(smtp_host)
 		if not tls_err.is_empty():
 			_close()
@@ -297,26 +297,26 @@ func send(to: String, subject: String, body: String) -> Dictionary:
 		ok = _smtp_code() == 235
 	if not ok:
 		_close()
-		return {"ok": false, "error": "Giriş yapılamadı. Adresi ve uygulama şifresini kontrol et."}
+		return {"ok": false, "error": Lang.t("Giriş yapılamadı. Adresi ve uygulama şifresini kontrol et.")}
 	_send_line("MAIL FROM:<%s>" % address)
 	if _smtp_code() != 250:
 		_close()
-		return {"ok": false, "error": "Gönderen adresi reddedildi."}
+		return {"ok": false, "error": Lang.t("Gönderen adresi reddedildi.")}
 	for r in recipients:
 		_send_line("RCPT TO:<%s>" % r)
 		if not _smtp_code() in [250, 251]:
 			_close()
-			return {"ok": false, "error": "Alıcı reddedildi: %s" % r}
+			return {"ok": false, "error": Lang.t("Alıcı reddedildi: %s") % r}
 	_send_line("DATA")
 	if _smtp_code() != 354:
 		_close()
-		return {"ok": false, "error": "Sunucu postayı kabul etmedi."}
+		return {"ok": false, "error": Lang.t("Sunucu postayı kabul etmedi.")}
 	_stream.put_data(build_message(address, recipients, subject, body).to_utf8_buffer())
 	_send_line(".")
 	var sent := _smtp_code() == 250
 	_send_line("QUIT")
 	_close()
-	return {"ok": sent, "error": "" if sent else "Posta gönderilemedi."}
+	return {"ok": sent, "error": "" if sent else Lang.t("Posta gönderilemedi.")}
 
 
 static func valid_address(a: String) -> bool:
@@ -368,13 +368,13 @@ func _open(host: String, port: int, tls: bool) -> String:
 	_buf = PackedByteArray()
 	_tcp = StreamPeerTCP.new()
 	if _tcp.connect_to_host(host, port) != OK:
-		return "Sunucuya bağlanılamadı (%s)." % host
+		return Lang.t("Sunucuya bağlanılamadı (%s).") % host
 	var deadline := Time.get_ticks_msec() + TIMEOUT_MS
 	while _tcp.get_status() == StreamPeerTCP.STATUS_CONNECTING and Time.get_ticks_msec() < deadline:
 		_tcp.poll()
 		OS.delay_msec(10)
 	if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
-		return "Sunucuya bağlanılamadı (%s:%d)." % [host, port]
+		return Lang.t("Sunucuya bağlanılamadı (%s:%d).") % [host, port]
 	_stream = _tcp
 	if tls:
 		return _start_tls(host)
@@ -384,7 +384,7 @@ func _open(host: String, port: int, tls: bool) -> String:
 func _start_tls(host: String) -> String:
 	_tls = StreamPeerTLS.new()
 	if _tls.connect_to_stream(_tcp, host, TLSOptions.client()) != OK:
-		return "Güvenli bağlantı kurulamadı."
+		return Lang.t("Güvenli bağlantı kurulamadı.")
 	var deadline := Time.get_ticks_msec() + TIMEOUT_MS
 	while _tls.get_status() == StreamPeerTLS.STATUS_HANDSHAKING and Time.get_ticks_msec() < deadline:
 		_tls.poll()

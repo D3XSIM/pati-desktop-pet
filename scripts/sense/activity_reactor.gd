@@ -20,6 +20,8 @@ const SAME_LINE_GAP := 600.0     # aynı tür cümle arası en az
 
 var pet: Node                    # Pet
 var can_talk: Callable           # () -> bool: balon/sohbet boşta mı?
+var paused: Callable             # () -> bool: odak modundaysa animasyon ve laf yok
+var mirror: Callable             # (anim, saniye): arkadaş hayvan da eşlik etsin
 var tracker := Activity.new()
 var watcher := ActivityWatcher.new()
 
@@ -29,6 +31,7 @@ var _last_line := -INF
 var _last_line_by := {}
 var _late_said_day := -1
 var _late_check := 0.0
+var _battery_warned := 0         # 0 = uyarılmadı, 20 / 10 = o eşikte uyarıldı
 
 
 func _ready() -> void:
@@ -55,6 +58,9 @@ func _now() -> float:
 
 
 func _on_sample(sample: Dictionary) -> void:
+	var battery := int(sample.get("battery", -1))
+	if battery >= 0:
+		_check_battery(battery, bool(sample.get("charging", true)))
 	var before := tracker.current
 	var changed := tracker.feed(sample)
 	if changed.is_empty():
@@ -88,13 +94,35 @@ func _react(now_doing: String, before: String) -> void:
 		Activity.AWAY:
 			if _idle_enough():
 				pet.emote("sleepy", -1.0)     # sen dönene kadar uyur
+				if mirror.is_valid():
+					mirror.call("sleepy", -1.0)
 		Activity.NONE:
 			if pet.machine.current_name == "emote":
 				pet.machine.change("idle")
 
 
+## Dizüstünde pil azalınca uyarır (%20 ve %10), şarja takılınca teşekkür eder.
+func _check_battery(level: int, charging: bool) -> void:
+	if charging:
+		if _battery_warned > 0:
+			_battery_warned = 0
+			pet.emote("happy", 2.0)
+			pet.say(Lang.t("Teşekkürler, şarj oluyorum! Mmm, enerji!"), 4.0)
+		return
+	if level <= 10 and _battery_warned != 10:
+		_battery_warned = 10
+		pet.emote("sad", 4.0)
+		pet.say(Lang.t("Pilimiz neredeyse bitti (%%%d)! Hemen şarja tak, yoksa uyuyakalacağız!") % level, 8.0)
+	elif level <= 20 and _battery_warned == 0:
+		_battery_warned = 20
+		pet.emote("sleepy", 3.0)
+		pet.say(Lang.t("Pilimiz azaldı (%%%d). Beni şarja takar mısın?") % level, 6.0)
+
+
 func _process(delta: float) -> void:
 	if pet == null or not watcher.is_running():
+		return
+	if paused.is_valid() and paused.call():
 		return
 	_late_check -= delta
 	if _late_check <= 0.0:
@@ -125,6 +153,8 @@ func _play(anim: String, seconds: float) -> void:
 		_next_emote = _now() + 3.0
 		return
 	pet.emote(anim, seconds)
+	if mirror.is_valid():
+		mirror.call(anim, seconds)
 	_next_emote = _now() + seconds + randf_range(1.5, 5.0)
 
 
@@ -144,7 +174,7 @@ func _say(kind: String, force := false) -> void:
 		return
 	_last_line = t
 	_last_line_by[kind] = t
-	pet.say(str(options.pick_random()), 4.0)
+	pet.say(Lang.t(str(options.pick_random())), 4.0)
 
 
 ## Gece 00:30 - 05:00 arası hâlâ bilgisayardaysan, gecede bir kez esneyip uyumanı söyler.

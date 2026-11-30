@@ -4,7 +4,10 @@ extends RefCounted
 ## Kısa tutuyoruz: küçük yerel modeller için hem hızlı hem daha az kafa karıştırıcı.
 
 
+## İngilizce arayüzde istem İngilizcedir ve model her zaman İngilizce cevap vermeye yönlendirilir.
 static func build_system_prompt(pack: Dictionary, stats: PetStats, facts: Dictionary) -> String:
+	if Lang.is_en():
+		return build_system_prompt_en(pack, stats, facts)
 	var name := str(pack.get("name", "Pati"))
 	var species := str(pack.get("species", "evcil hayvan"))
 	var lines: Array[String] = []
@@ -32,6 +35,34 @@ static func build_system_prompt(pack: Dictionary, stats: PetStats, facts: Dictio
 	return "\n".join(lines)
 
 
+static func build_system_prompt_en(pack: Dictionary, stats: PetStats, facts: Dictionary) -> String:
+	var name := str(pack.get("name", "Pati"))
+	var species := str(Lang.pack_value(pack, "species", "pet"))
+	var lines: Array[String] = []
+	lines.append(str(Lang.pack_value(pack, "personality", "You are a cute desktop pet.")))
+	lines.append("Your name is %s, you are a %s. You are NOT an AI assistant, you are a pet." % [name, species])
+	lines.append("Your current mood: %s (hunger %d/100, energy %d/100, happiness %d/100)." % [
+		Lang.t(stats.mood_tr()), roundi(stats.hunger), roundi(stats.energy), roundi(stats.happiness)])
+	if facts.has("user_name"):
+		lines.append("The person you are talking to is called %s. You can call them by name." % facts.user_name)
+	lines.append("")
+	lines.append("Rules:")
+	lines.append("- Talk with the user like a friend, cute and playful. Do not offer help; NEVER say things like \"how can I help you\".")
+	lines.append("- ALWAYS reply in English, even if the user, the memory notes or other hints are written in another language.")
+	lines.append("- Use at most 2 short sentences. Do not use emoji.")
+	lines.append("- Give your answer ONLY as JSON: {\"reply\": \"...\", \"action\": \"...\", \"mood\": 0}")
+	lines.append("- action: the movement that shows how you feel right now. happy if you are glad, love if you were shown love, dance if you are very cheerful, jump if you are excited, surprised if you are surprised, sad if you are sad, sleepy if you are sleepy, otherwise idle.")
+	lines.append("- Share the user's feelings: if they tell you something sad, be sad too (sad); if they are happy, be happy with them.")
+	lines.append("- mood: 1 if the user made you happy, -1 if they upset you, otherwise 0.")
+	lines.append("")
+	lines.append("Example:")
+	lines.append("User: I love you so much!")
+	lines.append("{\"reply\": \"I love you so much too! My tail won't stop wagging.\", \"action\": \"love\", \"mood\": 1}")
+	lines.append("User: My dog got sick today, I'm very sad.")
+	lines.append("{\"reply\": \"I'm so sorry... I hope he gets well soon, I'm right here with you.\", \"action\": \"sad\", \"mood\": 0}")
+	return "\n".join(lines)
+
+
 ## Bir olaya (beslenme, uyanma...) kendiliğinden tepki için kullanıcı mesajı.
 static func event_message(event_type: String) -> String:
 	var desc: String = {
@@ -49,6 +80,8 @@ static func flatten(system: String, messages: Array) -> String:
 	var parts: Array[String] = [system, ""]
 	for m in messages:
 		var who: String = "Kullanıcı" if m.role == "user" else "Sen"
+		if Lang.is_en():
+			who = "User" if m.role == "user" else "You"
 		parts.append("%s: %s" % [who, m.content])
-	parts.append("Sen:")
+	parts.append("You:" if Lang.is_en() else "Sen:")
 	return "\n".join(parts)

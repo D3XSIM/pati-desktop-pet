@@ -14,11 +14,11 @@ extends RefCounted
 
 
 func chat(_brain: Node, _system: String, _messages: Array, _opts: Dictionary) -> Dictionary:
-	return fail("Bu sağlayıcı sohbet desteklemiyor.")
+	return fail(Lang.t("Bu sağlayıcı sohbet desteklemiyor."))
 
 
 func list_models(_brain: Node, _opts: Dictionary) -> Dictionary:
-	return {"ok": false, "models": [], "error": "Bu sağlayıcı model listesi vermiyor."}
+	return {"ok": false, "models": [], "error": Lang.t("Bu sağlayıcı model listesi vermiyor.")}
 
 
 ## Bu sağlayıcı araç çağırmayı (tool calling) destekliyor mu?
@@ -60,4 +60,4 @@ static func error_from_response(res: Dictionary) -> String:
 		if data.has("message"):
 			return str(data.message)
 	var text := str(res.get("text", "")).strip_edges()
-	return text.left(200) if not text.is_empty() else str(res.get("error", "Bilinmeyen hata"))
+	return text.left(200) if not text.is_empty() else str(res.get("error", Lang.t("Bilinmeyen hata")))

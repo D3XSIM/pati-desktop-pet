@@ -7,6 +7,7 @@ const SCALES := [1, 2, 3, 4]
 var _packs: Array[Dictionary] = []
 
 # Genel
+var _lang_opt: OptionButton
 var _pack_opt: OptionButton
 var _scale_opt: OptionButton
 var _mode_opt: OptionButton
@@ -33,6 +34,12 @@ var _max_tokens: SpinBox
 var _spontaneous: CheckBox
 var _tools: CheckBox
 var _sense: CheckBox
+var _focus_min: SpinBox
+var _city: LineEdit
+var _updates: CheckBox
+var _cal_url: LineEdit
+var _cal_notify: CheckBox
+var _break_min: SpinBox
 var _look: CheckBox
 var _web_opt: OptionButton
 var _searx: LineEdit
@@ -92,6 +99,14 @@ func _init() -> void:
 func _build_general() -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
+	# Dil seçimi hemen uygulanır ve kaydedilir (Kaydet'e basmak gerekmez).
+	_lang_opt = UIHelpers.option(["Otomatik (sistem dili)", "Türkçe", "English"])
+	_lang_opt.item_selected.connect(func(i: int) -> void:
+		var code: String = Lang.LANGUAGES[i]
+		Settings.set_value("general", "language", code)
+		Lang.set_language(code))
+	UIHelpers.row(v, "Dil / Language", _lang_opt)
+	v.add_child(UIHelpers.note("Dil hemen değişir; bazı metinler (konuşma balonundaki eski cümleler, açık listeler) Pati yeniden başlayınca güncellenir."))
 	_pack_opt = OptionButton.new()
 	UIHelpers.row(v, "Karakter", _pack_opt)
 	_scale_opt = UIHelpers.option(SCALES.map(func(s: int) -> String: return "%d×" % s))
@@ -121,6 +136,27 @@ func _build_general() -> Control:
 	_sense.tooltip_text = "Yalnızca öndeki pencerenin adı ve hoparlörden ses gelip gelmediği okunur. Ekran görüntüsü alınmaz, hiçbir şey kaydedilmez ya da gönderilmez. (Windows)"
 	_sense.disabled = OS.get_name() != "Windows"
 	v.add_child(_sense)
+	_focus_min = SpinBox.new()
+	_focus_min.min_value = 5
+	_focus_min.max_value = 120
+	_focus_min.suffix = Lang.t("dk")
+	_break_min = SpinBox.new()
+	_break_min.min_value = 1
+	_break_min.max_value = 60
+	_break_min.suffix = Lang.t("dk")
+	var focus_box := HBoxContainer.new()
+	focus_box.add_child(_focus_min)
+	var mola := Label.new()
+	mola.text = "  Mola"
+	focus_box.add_child(mola)
+	focus_box.add_child(_break_min)
+	UIHelpers.row(v, "Odak modu", focus_box)
+	_city = LineEdit.new()
+	_city.placeholder_text = "ör. İstanbul (hava durumu için)"
+	UIHelpers.row(v, "Şehir", _city)
+	_updates = CheckBox.new()
+	_updates.text = "Yeni sürüm çıkınca haber ver (günde bir kez GitHub'a bakar)"
+	v.add_child(_updates)
 	var open_packs := Button.new()
 	open_packs.text = "Paket klasörünü aç"
 	open_packs.pressed.connect(func() -> void: OS.shell_open(PackLoader.user_packs_dir()))
@@ -264,6 +300,16 @@ func _build_email() -> Control:
 	_mail_notify.text = "Yeni e-posta gelince haber ver (10 dakikada bir bakar)"
 	v.add_child(_mail_notify)
 	v.add_child(UIHelpers.note("Normal şifren çalışmaz; \"uygulama şifresi\" gerekir. Gmail: Google Hesabı → Güvenlik → 2 Adımlı Doğrulama'yı aç → Uygulama şifreleri. Yandex, Yahoo ve iCloud'da da benzer bir ayar var. Outlook/Hotmail şimdilik desteklenmiyor (Microsoft uygulama şifresine izin vermiyor). Şifre bu bilgisayarda şifreli saklanır. Bulut yapay zekâ kullanıyorsan e-posta başlıkların (gönderen, konu) o servise gider."))
+	var cal_title := Label.new()
+	cal_title.text = "Takvim"
+	v.add_child(cal_title)
+	_cal_url = LineEdit.new()
+	_cal_url.secret = true
+	UIHelpers.row(v, "iCal adresi", _cal_url)
+	_cal_notify = CheckBox.new()
+	_cal_notify.text = "Etkinliklerden 10 dakika önce hatırlat"
+	v.add_child(_cal_notify)
+	v.add_child(UIHelpers.note("Google Takvim: Ayarlar → takvimin → \"iCal biçimindeki gizli adres\". Adres şifreli saklanır, kimseyle paylaşma. Outlook ve Apple takviminin \"yayınla\" (ICS) adresleri de çalışır."))
 	var test := Button.new()
 	test.text = "Bağlantıyı dene"
 	test.pressed.connect(_test_mail)
@@ -271,7 +317,7 @@ func _build_email() -> Control:
 	_mail_status = UIHelpers.note("")
 	v.add_child(_mail_status)
 	var tab := ScrollContainer.new()
-	tab.name = "E-posta"
+	tab.name = "E-posta ve takvim"
 	tab.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var pad := MarginContainer.new()
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -300,12 +346,13 @@ func _test_mail() -> void:
 		return
 	var r: Dictionary = await Brain.run_blocking(client.check_unread.bind(1))
 	if r.ok:
-		_mail_status.text = "Bağlandı! Okunmamış e-posta: %d" % int(r.total)
+		_mail_status.text = Lang.t("Bağlandı! Okunmamış e-posta: %d") % int(r.total)
 	else:
 		_mail_status.text = Secrets.redact(str(r.error), client.password)
 
 
 func _load_values() -> void:
+	_lang_opt.select(maxi(0, Lang.LANGUAGES.find(str(Settings.g("language")))))
 	_packs = PackLoader.list_packs()
 	_pack_opt.clear()
 	for i in _packs.size():
@@ -321,6 +368,13 @@ func _load_values() -> void:
 	_top.button_pressed = bool(Settings.g("always_on_top"))
 	_autostart.button_pressed = bool(Settings.g("autostart"))
 	_sense.button_pressed = bool(Settings.g("sense_screen"))
+	_focus_min.value = int(Settings.g("focus_minutes"))
+	_city.text = str(Settings.g("city"))
+	_updates.button_pressed = bool(Settings.g("check_updates"))
+	_cal_url.text = ""
+	_cal_url.placeholder_text = "(kayıtlı — değiştirmek için yeni adres yapıştır)" if Secrets.has_api_key("calendar") else "https://calendar.google.com/calendar/ical/.../basic.ics"
+	_cal_notify.button_pressed = bool(Settings.g("calendar_notify"))
+	_break_min.value = int(Settings.g("break_minutes"))
 
 	_preset_opt.select(ProviderPresets.index_of(str(Settings.ai("preset"))))
 	_url.text = str(Settings.ai("base_url"))
@@ -365,7 +419,7 @@ func _on_preset_changed(user_changed: bool) -> void:
 	if Secrets.from_env():
 		_key.placeholder_text = "PATI_API_KEY ortam değişkeninden okunuyor"
 	elif Secrets.has_api_key(p.id):
-		_key.placeholder_text = "Kayıtlı: %s (değiştirmek için yaz)" % Secrets.mask(Secrets.get_api_key(p.id))
+		_key.placeholder_text = Lang.t("Kayıtlı: %s (değiştirmek için yaz)") % Secrets.mask(Secrets.get_api_key(p.id))
 	else:
 		_key.placeholder_text = "Anahtarını buraya yapıştır" if p.get("needs_key", false) else "(isteğe bağlı)"
 	_cmd_row.visible = p.kind == "command"
@@ -384,6 +438,15 @@ func apply() -> void:
 	Settings.set_value("general", "pixel_size", _pixel_opt.selected + 1)
 	Settings.set_value("general", "outline", _outline.button_pressed)
 	Settings.set_value("general", "sense_screen", _sense.button_pressed)
+	Settings.set_value("general", "focus_minutes", int(_focus_min.value))
+	Settings.set_value("general", "city", _city.text.strip_edges())
+	Settings.set_value("general", "check_updates", _updates.button_pressed)
+	Settings.set_value("general", "calendar_notify", _cal_notify.button_pressed)
+	if not _cal_url.text.strip_edges().is_empty():
+		if Secrets.set_api_key("calendar", _cal_url.text.strip_edges()):
+			_cal_url.text = ""
+			_cal_url.placeholder_text = "(kayıtlı — değiştirmek için yeni adres yapıştır)"
+	Settings.set_value("general", "break_minutes", int(_break_min.value))
 	Settings.set_value("general", "always_on_top", _top.button_pressed)
 	if _autostart.button_pressed != bool(Settings.g("autostart")):
 		var err := Autostart.set_enabled(_autostart.button_pressed)
@@ -459,15 +522,15 @@ func _fetch_models() -> void:
 	_set_status("Model listesi alınıyor…", true)
 	var res: Dictionary = await Brain.list_models()
 	if not res.ok:
-		_set_status("Liste alınamadı: " + str(res.error), false)
+		_set_status(Lang.t("Liste alınamadı: %s") % str(res.error), false)
 		return
 	_model_list.clear()
 	for m in res.models:
 		_model_list.add_item(m)
 	_model_list.visible = not res.models.is_empty()
-	_set_status("%d model bulundu. Listeden seç." % res.models.size() if not res.models.is_empty() else "Sunucuda model bulunamadı.", not res.models.is_empty())
+	_set_status(Lang.t("%d model bulundu. Listeden seç.") % res.models.size() if not res.models.is_empty() else Lang.t("Sunucuda model bulunamadı."), not res.models.is_empty())
 
 
 func _set_status(text: String, ok: bool) -> void:
-	_status.text = text
+	_status.text = Lang.t(text)
 	_status.add_theme_color_override("font_color", Color(0.55, 0.9, 0.55) if ok else Color(1.0, 0.5, 0.5))

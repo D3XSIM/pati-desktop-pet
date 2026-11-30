@@ -25,6 +25,10 @@ jobs:
           python tools/draw_pixel_pets.py --check
           python tools/build_packs.py --check
           python tools/generate_ui.py --check
+          python tools/extract_accessories.py --check
+
+      - name: İngilizce çeviriler eksiksiz mi?
+        run: python tools/i18n_extract.py --check
 
       - name: Godot'yu indir
         run: |

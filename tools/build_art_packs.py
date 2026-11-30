@@ -263,6 +263,10 @@ def build(pack_dir):
                        for i, (name, a) in enumerate(anims)},
         "personality": cfg["personality"], "phrases": cfg["phrases"],
     }
+    # İngilizce arayüz için (varsa): species_en, personality_en, phrases_en
+    for key in ("species_en", "personality_en", "phrases_en"):
+        if key in cfg:
+            pet[key] = cfg[key]
     text = json.dumps(pet, ensure_ascii=False, indent="\t")
     text = re.sub(r"\{\s+(\"row\"[^}]*?)\s+\}", lambda m: "{ " + re.sub(r",\s+", ", ", m.group(1)) + " }", text)
     text = re.sub(r"\[\s+((?:-?[\d.]+,\s+)*-?[\d.]+)\s+\]", lambda m: "[" + re.sub(r",\s+", ", ", m.group(1)) + "]", text)

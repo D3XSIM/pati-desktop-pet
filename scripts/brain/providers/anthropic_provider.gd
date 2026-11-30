@@ -114,7 +114,7 @@ static func native_search_type(model: String) -> String:
 
 func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dictionary:
 	if str(opts.get("api_key", "")).is_empty():
-		return fail("Anthropic API anahtarı girilmemiş.", 401)
+		return fail(Lang.t("Anthropic API anahtarı girilmemiş."), 401)
 	var body := build_body(system, messages, opts)
 	var res := {}
 	# Sunucu tarafı araç (web araması) uzun sürerse cevap "pause_turn" ile yarıda gelir:
@@ -137,10 +137,10 @@ func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dic
 ## Cevaptaki "text" bloklarını birleştirir; thinking/fallback bloklarını atlar.
 static func parse_response(data: Variant) -> Dictionary:
 	if typeof(data) != TYPE_DICTIONARY:
-		return fail("Claude'dan beklenmeyen cevap geldi.")
+		return fail(Lang.t("Claude'dan beklenmeyen cevap geldi."))
 	var stop := str(data.get("stop_reason", ""))
 	if stop == "refusal":
-		return fail("Bu isteğe cevap veremem (güvenlik reddi).", 200)
+		return fail(Lang.t("Bu isteğe cevap veremem (güvenlik reddi)."), 200)
 	var text := ""
 	var calls: Array = []
 	for block in data.get("content", []):
@@ -160,14 +160,14 @@ static func parse_response(data: Variant) -> Dictionary:
 		return out
 	if text.strip_edges().is_empty():
 		if stop == "max_tokens":
-			return fail("Cevap token sınırına takıldı. Max token değerini artır.")
-		return fail("Claude boş cevap verdi.")
+			return fail(Lang.t("Cevap token sınırına takıldı. Max token değerini artır."))
+		return fail(Lang.t("Claude boş cevap verdi."))
 	return success(text)
 
 
 func list_models(brain: Node, opts: Dictionary) -> Dictionary:
 	if str(opts.get("api_key", "")).is_empty():
-		return {"ok": false, "models": [], "error": "Önce API anahtarını gir."}
+		return {"ok": false, "models": [], "error": Lang.t("Önce API anahtarını gir.")}
 	var res: Dictionary = await brain.request_json(
 		HTTPClient.METHOD_GET, join_url(str(opts.base_url), "models?limit=100"), _headers(opts), null, 15.0)
 	if not res.ok:

@@ -10,6 +10,7 @@ const PATH := "user://settings.cfg"
 const DEFAULTS := {
 	"general": {
 		"pack": "kuki",
+		"language": "auto",      # arayüz dili: "auto" (sistem Türkçeyse Türkçe, değilse İngilizce) | "tr" | "en"
 		"scale": 2,              # karakter ekranda kaç kat büyüsün (96 px × ölçek)
 		"mode": "mascot",        # "mascot" (köşede durur) | "roam" (dolaşır)
 		"corner": "right",       # maskot modunda: "left" | "right"
@@ -18,7 +19,18 @@ const DEFAULTS := {
 		"outline": false,        # yalnızca 3D paketler: koyu kontur
 		"always_on_top": true,
 		"autostart": false,
-		"sense_screen": true,    # ekranı anla: müzik, okuma, kod, uzaklaşma (yalnızca Windows, yalnızca bellekte)
+		"sense_screen": true,
+		"accessory": "",         # gardırop: takılı aksesuar ("" = yok)
+		"seasonal_outfit": true, # kışın kendiliğinden bere
+		"daily_summary": true,   # akşam günün özetini söyle
+		"summary_time": "21:00",
+		"companion": "",
+		"city": "",              # hava durumu için şehir (boşsa hafızadaki şehir)
+		"check_updates": true,   # günde bir kez yeni sürüm var mı bak
+		"last_update_check": "",
+		"calendar_notify": true, # takvim etkinliklerinden 10 dakika önce hatırlat         # yanında ikinci bir hayvan (paket kimliği, "" = yok)
+		"focus_minutes": 25,     # odak modu (Pomodoro)
+		"break_minutes": 5,    # ekranı anla: müzik, okuma, kod, uzaklaşma (yalnızca Windows, yalnızca bellekte)
 	},
 	"ai": {
 		"preset": "none",        # provider_presets.gd içindeki kimlik

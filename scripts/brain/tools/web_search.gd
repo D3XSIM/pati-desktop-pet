@@ -65,18 +65,19 @@ static func local_enabled() -> bool:
 static func search(brain: Node, query: String) -> Dictionary:
 	var q := query.strip_edges()
 	if q.is_empty():
-		return {"ok": false, "error": "Arama sorgusu boş."}
+		return {"ok": false, "error": Lang.t("Arama sorgusu boş.")}
 	match backend():
 		"wikipedia":
-			var r := await wikipedia(brain, q, "tr")
+			var first := "en" if Lang.is_en() else "tr"
+			var r := await wikipedia(brain, q, first)
 			if r.ok and (r.sonuclar as Array).is_empty():
-				r = await wikipedia(brain, q, "en")   # Türkçe sayfa yoksa İngilizcesine bak
+				r = await wikipedia(brain, q, "tr" if first == "en" else "en")   # bu dilde sayfa yoksa ötekine bak
 			return r
 		"brave":
 			return await brave(brain, q)
 		"searxng":
 			return await searxng(brain, q, str(Settings.ai("searxng_url")))
-	return {"ok": false, "error": "İnternette arama kapalı."}
+	return {"ok": false, "error": Lang.t("İnternette arama kapalı.")}
 
 
 static func wikipedia(brain: Node, q: String, lang: String) -> Dictionary:
@@ -122,7 +123,7 @@ static func _wikipedia_query(brain: Node, lang: String, selector: String) -> Dic
 static func brave(brain: Node, q: String) -> Dictionary:
 	var key := Secrets.get_api_key("brave")
 	if key.is_empty():
-		return {"ok": false, "error": "Brave Search için API anahtarı girilmemiş (Ayarlar → Yapay Zekâ)."}
+		return {"ok": false, "error": Lang.t("Brave Search için API anahtarı girilmemiş (Ayarlar → Yapay Zekâ).")}
 	var url := "https://api.search.brave.com/res/v1/web/search?count=%d&q=%s" % [MAX_RESULTS + 2, q.uri_encode()]
 	var headers := _headers()
 	headers.append("X-Subscription-Token: " + key)
@@ -144,7 +145,7 @@ static func brave(brain: Node, q: String) -> Dictionary:
 
 static func searxng(brain: Node, q: String, base: String) -> Dictionary:
 	if base.strip_edges().is_empty():
-		return {"ok": false, "error": "SearXNG sunucu adresi girilmemiş (Ayarlar → Yapay Zekâ)."}
+		return {"ok": false, "error": Lang.t("SearXNG sunucu adresi girilmemiş (Ayarlar → Yapay Zekâ).")}
 	var url := BaseProvider.join_url(base, "search") + "?format=json&q=" + q.uri_encode()
 	var res: Dictionary = await brain.request_json(HTTPClient.METHOD_GET, url, _headers(), null, TIMEOUT)
 	if not res.ok:
@@ -152,7 +153,7 @@ static func searxng(brain: Node, q: String, base: String) -> Dictionary:
 	var out: Array = []
 	var data: Variant = res.data
 	if typeof(data) != TYPE_DICTIONARY:
-		return {"ok": false, "error": "SearXNG JSON döndürmedi. Sunucu ayarlarında 'json' biçimini aç."}
+		return {"ok": false, "error": Lang.t("SearXNG JSON döndürmedi. Sunucu ayarlarında 'json' biçimini aç.")}
 	for r in data.get("results", []):
 		if out.size() >= MAX_RESULTS:
 			break
@@ -163,11 +164,11 @@ static func searxng(brain: Node, q: String, base: String) -> Dictionary:
 ## Sonuçları modele verilecek kısa metne çevirir.
 static func as_context(result: Dictionary, max_items := MAX_RESULTS) -> String:
 	if not result.get("ok", false):
-		return "İnternet araması yapılamadı: %s" % str(result.get("error", ""))
+		return "İnternet araması yapılamadı: %s" % str(result.get("error", ""))  # i18n-skip
 	var items: Array = result.get("sonuclar", [])
 	if items.is_empty():
-		return "İnternette sonuç bulunamadı."
-	var lines: Array[String] = ["İnternet arama sonuçları (%s):" % str(result.get("kaynak", ""))]
+		return "İnternette sonuç bulunamadı."  # i18n-skip
+	var lines: Array[String] = ["İnternet arama sonuçları (%s):" % str(result.get("kaynak", ""))]  # i18n-skip
 	for i in mini(items.size(), max_items):
 		lines.append("%d) %s: %s" % [i + 1, items[i].baslik, items[i].ozet])
 	return "\n".join(lines)
@@ -191,10 +192,10 @@ static func reply_uses(result: Dictionary, reply: String, query: String) -> bool
 ## Aracın kısa özeti (sohbet geçmişi penceresinde görünür).
 static func summary(result: Dictionary) -> String:
 	if not result.get("ok", false):
-		return str(result.get("error", "Arama yapılamadı."))
+		return str(result.get("error", Lang.t("Arama yapılamadı.")))
 	var items: Array = result.get("sonuclar", [])
 	if items.is_empty():
-		return "Sonuç bulunamadı."
+		return Lang.t("Sonuç bulunamadı.")
 	var titles: Array[String] = []
 	for it in items:
 		titles.append(str(it.baslik))
@@ -209,12 +210,12 @@ static func _fail(name: String, res: Dictionary) -> Dictionary:
 	var code := int(res.get("code", 0))
 	var why := str(res.get("error", ""))
 	if code == 401 or code == 403:
-		why = "anahtar geçersiz"
+		why = Lang.t("anahtar geçersiz")
 	elif code == 429:
-		why = "çok fazla istek, biraz sonra dene"
+		why = Lang.t("çok fazla istek, biraz sonra dene")
 	elif code != 0:
 		why = "HTTP %d" % code
-	return {"ok": false, "error": "%s araması başarısız (%s)." % [name, why]}
+	return {"ok": false, "error": Lang.t("%s araması başarısız (%s).") % [name, why]}
 
 
 static func _strip_tags(s: String) -> String:

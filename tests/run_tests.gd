@@ -10,6 +10,8 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	# Testler Türkçe metinlere bakar: sistem dili ya da ayar ne olursa olsun Türkçe çalış.
+	Lang.set_language("tr")
 	var total_tests := 0
 	var total_checks := 0
 	var all_failures: Array[String] = []

@@ -103,7 +103,7 @@ func _ready() -> void:
 	Brain.thinking_started.connect(func() -> void: _set_busy(true))
 	Brain.tool_used.connect(func(tool: String, summary: String) -> void:
 		if _viewing == -1:
-			add_system("Araç: %s%s" % [tool, (" → " + summary) if not summary.is_empty() else ""]))
+			add_system(Lang.t("Araç: %s%s") % [tool, (" → " + summary) if not summary.is_empty() else ""]))
 
 
 func open() -> void:
@@ -138,7 +138,7 @@ func _refresh_list() -> void:
 		var s := _sessions[j]
 		var label := "%s · %s" % [PetMemory.session_label(int(s.start), at), s.title]
 		_list.add_item(label)
-		_list.set_item_tooltip(_list.item_count - 1, "%d mesaj" % int(s.count))
+		_list.set_item_tooltip(_list.item_count - 1, Lang.t("%d mesaj") % int(s.count))
 	if _shown.is_empty():
 		_list.add_item("(sohbet yok)" if q.is_empty() else "(bulunamadı)")
 		_list.set_item_disabled(0, true)
@@ -154,8 +154,8 @@ func _show_session(j: int) -> void:
 	_viewing = -1 if j == _sessions.size() - 1 else j
 	var s := _sessions[j]
 	var at := PetMemory.now()
-	_log.append_text("[color=#a0a0b0][b]%s[/b] · %d mesaj[/color]\n" % [
-		_escape(PetMemory.session_label(int(s.start), at)), int(s.count)])
+	_log.append_text("[color=#a0a0b0][b]%s[/b] · %s[/color]\n" % [
+		_escape(PetMemory.session_label(int(s.start), at)), Lang.t("%d mesaj") % int(s.count)])
 	var mem := Brain.memory
 	for i in range(int(s.from), int(s.to) + 1):
 		var m: Dictionary = mem.history[i]
@@ -169,9 +169,9 @@ func _show_session(j: int) -> void:
 		for r in related:
 			var o := _sessions[int(r.index)]
 			links.append("[url=s:%d]%s · %s[/url]" % [int(r.index), _escape(PetMemory.session_label(int(o.start), at)), _escape(str(o.title))])
-		_log.append_text("\n[color=#a0a0b0]İlgili sohbetler:[/color] %s\n" % " | ".join(links))
+		_log.append_text("\n[color=#a0a0b0]%s[/color] %s\n" % [Lang.t("İlgili sohbetler:"), " | ".join(links)])
 	if _viewing != -1:
-		_log.append_text("[color=#a0a0b0][i]Bu eski bir sohbet. Aşağıya yazarsan en son sohbetten devam edilir.[/i][/color]\n")
+		_log.append_text("[color=#a0a0b0][i]%s[/i][/color]\n" % Lang.t("Bu eski bir sohbet. Aşağıya yazarsan en son sohbetten devam edilir."))
 	for k in _shown.size():
 		if _shown[k] == j:
 			_list.select(k)
@@ -192,11 +192,11 @@ func _show_memory() -> void:
 	var m := Brain.memory
 	var lines: Array[String] = []
 	if m.facts.has("user_name"):
-		lines.append("Adın: %s" % m.facts.user_name)
+		lines.append(Lang.t("Adın: %s") % m.facts.user_name)
 	if m.facts.has("age"):
-		lines.append("Yaşın: %d" % int(m.facts.age))
+		lines.append(Lang.t("Yaşın: %d") % int(m.facts.age))
 	if m.facts.has("city"):
-		lines.append("Şehrin: %s" % m.facts.city)
+		lines.append(Lang.t("Şehrin: %s") % m.facts.city)
 	var at := PetMemory.now()
 	for n in m.notes:
 		var when := PetMemory.relative_time(int(n.t), at)
@@ -204,12 +204,12 @@ func _show_memory() -> void:
 	if lines.is_empty():
 		add_system("Henüz senin hakkında hatırladığı bir şey yok. Kendinden bahset!")
 		return
-	add_system("Hatırladıkları (%d sohbet, %d mesaj saklı):\n• %s" % [
+	add_system(Lang.t("Hatırladıkları (%d sohbet, %d mesaj saklı):\n• %s") % [
 		m.sessions().size(), m.history.size(), "\n• ".join(lines)])
 
 
 func add_user(text: String) -> void:
-	_log.append_text("[color=#9fb4ff][b]Sen:[/b][/color] %s\n" % _escape(text))
+	_log.append_text("[color=#9fb4ff][b]%s[/b][/color] %s\n" % [Lang.t("Sen:"), _escape(text)])
 
 
 func add_pet(text: String) -> void:
@@ -217,8 +217,9 @@ func add_pet(text: String) -> void:
 	_log.append_text("[color=#f4a259][b]%s:[/b][/color] %s\n" % [_escape(name), _escape(text)])
 
 
+## Pati'nin kendi (sabit) iletileri: İngilizcede çevrilir. Model cevapları add_pet ile, çevrilmeden.
 func add_system(text: String) -> void:
-	_log.append_text("[color=#a0a0b0][i]%s[/i][/color]\n" % _escape(text))
+	_log.append_text("[color=#a0a0b0][i]%s[/i][/color]\n" % _escape(Lang.t(text)))
 
 
 func _submit() -> void:

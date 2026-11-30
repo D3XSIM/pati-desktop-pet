@@ -35,8 +35,8 @@ static func format_local(t: int, at := -1) -> String:
 		return hm
 	var tomorrow := Time.get_datetime_dict_from_unix_time(ref + tz_offset() + 86400)
 	if d.day == tomorrow.day and d.month == tomorrow.month:
-		return "yarın " + hm
-	return "%d %s %s" % [d.day, TimeInfo.MONTHS[int(d.month) - 1], hm]
+		return Lang.t("yarın %s") % hm
+	return "%d %s %s" % [d.day, Lang.t(TimeInfo.MONTHS[int(d.month) - 1]), hm]
 
 
 ## "HH:MM" yerel saatinin bir sonraki gelişini unix zamanı olarak verir (geçersizse -1).
@@ -60,14 +60,14 @@ static func next_local_time(hhmm: String, at := -1) -> int:
 func add(message: String, due: int) -> Dictionary:
 	var text := message.strip_edges().left(120)
 	if text.is_empty():
-		return {"ok": false, "error": "Hatırlatma mesajı boş."}
+		return {"ok": false, "error": Lang.t("Hatırlatma mesajı boş.")}
 	var t := now()
 	if due <= t:
-		return {"ok": false, "error": "Hatırlatma zamanı gelecekte olmalı."}
+		return {"ok": false, "error": Lang.t("Hatırlatma zamanı gelecekte olmalı.")}
 	if due - t > MAX_MINUTES * 60:
-		return {"ok": false, "error": "En fazla bir hafta sonrası için hatırlatıcı kurabilirim."}
+		return {"ok": false, "error": Lang.t("En fazla bir hafta sonrası için hatırlatıcı kurabilirim.")}
 	if items.size() >= MAX_ITEMS:
-		return {"ok": false, "error": "Çok fazla hatırlatıcı var, önce birini iptal et."}
+		return {"ok": false, "error": Lang.t("Çok fazla hatırlatıcı var, önce birini iptal et.")}
 	var item := {"id": _next_id, "due": due, "message": text}
 	_next_id += 1
 	items.append(item)

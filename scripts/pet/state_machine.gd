@@ -20,6 +20,7 @@ func _init(owner_pet: Pet) -> void:
 	add("sit", PetSitState.new())
 	add("sleep", PetSleepState.new())
 	add("emote", PetEmoteState.new())
+	add("fetch", PetFetchState.new())
 
 
 func add(state_name: String, state: PetState) -> void:

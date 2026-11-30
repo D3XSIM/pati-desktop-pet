@@ -2,6 +2,29 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır ve sürümler [SemVer](https://semver.org/lang/tr/) kullanır.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Top oyunu**: Sağ tık → Oyna ya da topu fareyle tutup fırlat; karakter koşup ağzıyla yakalar, sana getirip bırakır.
+- **Gardırop**: Bere, parti şapkası, taç, fiyonk ve çiçek; proje sahibinin aksesuarlı çizimlerinden (`art/aksesuarlar/`) kesilir (`tools/extract_accessories.py`) ve her pozda başın üstüne ya da kulağın yanına, çizimdeki yerine göre oturur. Kışın kendiliğinden bere takabilir. Sağ tık → Dolap ve başarımlar.
+- **Seviye ve başarımlar**: Sevmek, beslemek, sohbet, top, odak ve görevler XP kazandırır; seviye atladıkça aksesuarların kilidi açılır. 13 başarım (İlk sohbet, Top ustası, Odak ustası, Can dostu…).
+- **İki hayvan bir arada**: Sağ tık → Arkadaşını çağır. Kuki ile Nane yan yana durur, kendi aralarında sohbet eder, birlikte dans eder; müzikte ikisi de dans eder, uzaklaşınca ikisi de uyur.
+- **Günün özeti**: Akşam (varsayılan 21:00) ya da "günün özeti" deyince: kaç kez sohbet ettiniz, top oynadınız, kaç odak turu bitirdin, en çok ne yaptın (kod, müzik, okuma…). Yapay zekâ bağlıysa kendi ağzından anlatır.
+- **Odak modu (Pomodoro)**: 25 dakika odak, 5 dakika mola (ayarlanabilir), 4 turda bir uzun mola. Karakter gözlüğüyle sessizce bekler, başının üstünde geri sayım; "25 dakika odaklanmam lazım" demek de yeter.
+- **Hava durumu** (Open-Meteo, anahtarsız): "İstanbul'da hava nasıl?", "yarın yağmur var mı?"; şemsiye/soğuk/sıcak uyarıları. "Her sabah 8'de hava durumunu söyle" görevi.
+- **Takvim**: Google/Outlook/Apple takviminin gizli iCal adresiyle yaklaşan etkinlikleri söyler, 10 dakika önce hatırlatır. "Takvimimde bugün ne var?"
+- **Pil uyarısı** (dizüstü): %20 ve %10'da uyarır, şarja takınca teşekkür eder.
+- **Güncelleme kontrolü**: Günde bir kez GitHub'a bakar; yeni sürüm varsa söyler ve menüye "Yeni sürümü indir" ekler. Ayarlardan kapatılabilir.
+- **İngilizce arayüz**: Ayarlar → Genel → Dil / Language (Otomatik, Türkçe, English). Menüler, pencereler, konuşma balonları, karakterlerin cümleleri İngilizce olur; yapay zekâ İngilizce cevap verir. Çeviri listesi `scripts/i18n/en_strings.gd`, eksik çeviri CI'da yakalanır (`tools/i18n_extract.py --check`).
+- **Karakter yap**: Sağ tık → Karakter yap… Kendi çizimlerini (PNG/WEBP/JPG, büyük ya da piksel art) seç; Pati onları temiz piksel art'a çevirip tüm animasyonlarıyla yeni bir karakter paketi yapar.
+
+### Değişti
+
+- Ekran izleyici artık Windows'un hazır .NET derleyicisiyle küçük bir programa derleniyor: bellek kullanımı ~83 MB'tan ~25 MB'a indi (derleyici yoksa PowerShell'e döner).
+- Tıklanabilir bölge birden fazla parçadan oluşabiliyor (top ve ikinci hayvan için); aradaki masaüstü tıklanabilir kalıyor.
+- JSON olmayan cevaplar (ör. takvim .ics) artık JSON olarak çözülmeye çalışılmıyor.
+
 ## [1.0.0] - 2026-11-30
 
 ### Eklendi

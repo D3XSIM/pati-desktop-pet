@@ -14,6 +14,7 @@ signal tool_used(name: String, summary: String)
 signal email_draft(to: String, subject: String, body: String)
 signal email_new(from: String, subject: String)
 signal task_due(task: Dictionary)
+signal calendar_soon(text: String)
 
 const SPONTANEOUS_COOLDOWN_SECONDS := 15.0 * 60.0
 
@@ -47,6 +48,9 @@ var _mail_tick := 30.0          # ilk kontrol açılıştan 30 sn sonra
 var _mail_seen := {}            # haber verilmiş postalar (uid)
 var _mail_baseline := false
 var _mail_checking := false
+var _cal_tick := 20.0
+var _cal_occ: Array = []
+var _cal_told := {}
 var _screen_image := ""        # bir sonraki istekte modele gösterilecek ekran görüntüsü
 
 
@@ -58,6 +62,10 @@ func _process(delta: float) -> void:
 			reminder_due.emit(str(r.message))
 		for t in tasks.pop_due():
 			task_due.emit(t)
+	_cal_tick -= delta
+	if _cal_tick <= 0.0:
+		_cal_tick = 60.0
+		_check_calendar()
 	if bool(Settings.get_value("email", "notify")):
 		_mail_tick -= delta
 		if _mail_tick <= 0.0:
@@ -89,9 +97,9 @@ func is_cloud() -> bool:
 func describe() -> String:
 	var p := preset()
 	if p.kind == "none":
-		return "Yapay zekâ kapalı"
+		return Lang.t("Yapay zekâ kapalı")
 	var model := str(build_opts().get("model", ""))
-	return "%s%s" % [p.name, (" · " + model) if not model.is_empty() else ""]
+	return "%s%s" % [Lang.t(str(p.name)), (" · " + model) if not model.is_empty() else ""]
 
 
 func build_opts() -> Dictionary:
@@ -124,7 +132,7 @@ func ask(user_text: String, from_task := false) -> void:
 	if user_text.is_empty():
 		return
 	if busy:
-		failed.emit("Hâlâ düşünüyorum, biraz bekle!")
+		failed.emit(Lang.t("Hâlâ düşünüyorum, biraz bekle!"))
 		return
 	if from_task:
 		# Zamanlanmış görev ("her sabah günün sözünü söyle"): kullanıcı söylemiş gibi hafızaya yazılmaz.
@@ -136,9 +144,10 @@ func ask(user_text: String, from_task := false) -> void:
 	var feel := Emotion.detect(user_text)
 	if wants_screen_look(user_text) and bool(Settings.ai("screen_look")):
 		if not is_enabled() or _provider().image_content("", "") == null:
-			var why := "Ekranına bakabilmem için görüntü anlayabilen bir yapay zekâ modeli bağlamalısın."
+			var why := Lang.t("Ekranına bakabilmem için görüntü anlayabilen bir yapay zekâ modeli bağlamalısın.")
 			if not activity_hint.is_empty():
-				why += " Ama galiba " + activity_hint.trim_prefix("Kullanıcı şu an ").trim_suffix(".") + "!"
+				var doing := activity_hint.trim_prefix("Kullanıcı şu an ").trim_suffix(".")  # i18n-skip
+				why += Lang.t(" Ama galiba %s!") % Lang.t(doing)
 			_remember(user_text, why, feel)
 			reply_ready.emit(why, "surprised", 0)
 			return
@@ -151,7 +160,9 @@ func ask(user_text: String, from_task := false) -> void:
 			quick = PetTools.quick_answer(self, user_text)
 		if quick.is_empty():
 			busy = true
-			quick = await _email_fallback(user_text)
+			quick = await _net_fallback(user_text)
+			if quick.is_empty():
+				quick = await _email_fallback(user_text)
 			busy = false
 		if quick.is_empty() and not is_enabled() and WebSearch.local_enabled() and WebSearch.is_explicit(user_text):
 			busy = true
@@ -171,7 +182,7 @@ func ask(user_text: String, from_task := false) -> void:
 			_remember(user_text, line, feel)
 			reply_ready.emit(line, feel.action, feel.mood)
 		else:
-			failed.emit(_canned("no_brain", "Şu an düşünemiyorum. Ayarlardan bir model bağla."))
+			failed.emit(_canned("no_brain", Lang.t("Şu an düşünemiyorum. Ayarlardan bir model bağla.")))
 		return
 	var result := await _complete(user_text, feel)
 	if result.is_empty():
@@ -234,6 +245,47 @@ func _check_new_mail() -> void:
 	_mail_baseline = true
 
 
+## Takvim: 15 dakikada bir yaklaşan etkinlikleri alır; başlamasına 10 dakika kala bir kez söyler.
+var _cal_fetched := 0
+
+
+func _check_calendar() -> void:
+	var url := Secrets.get_api_key("calendar")
+	if url.is_empty() or not bool(Settings.g("calendar_notify")):
+		return
+	var now := int(Time.get_unix_time_from_system())
+	if now - _cal_fetched >= 15 * 60:
+		_cal_fetched = now
+		var r: Dictionary = await CalendarIcs.get_upcoming(self, url, 2)
+		if r.ok:
+			_cal_occ = r.occurrences
+	for o in _cal_occ:
+		var start := int(o.start)
+		if bool(o.get("all_day", false)) or start - now > 10 * 60 or start - now < -60:
+			continue
+		var key := "%s@%d" % [o.summary, start]
+		if _cal_told.has(key):
+			continue
+		_cal_told[key] = true
+		var mins := maxi(0, (start - now + 30) / 60)
+		var where := " (%s)" % o.location if not str(o.get("location", "")).is_empty() else ""
+		calendar_soon.emit((Lang.t("%d dakika sonra: %s%s!") % [mins, o.summary, where]) if mins > 0 else Lang.t("Şimdi: %s%s!") % [o.summary, where])
+
+
+## Hava durumu ve takvim istekleri modelsiz yapılır (model kapalıysa ya da aracı çağırmadıysa).
+func _net_fallback(user_text: String) -> String:
+	if PetTools.is_weather_request(user_text) and not TaskParser.is_task_request(user_text):
+		var w: Dictionary = await PetTools.weather(self, PetTools.city_for(self, user_text))
+		tool_used.emit("get_weather", str(w.summary))
+		return str(w.summary)
+	if PetTools.is_calendar_request(user_text) and not TaskParser.is_task_request(user_text):
+		var days := 1 if RegEx.create_from_string("(?i)bug[üu]n").search(user_text) and not "yar" in user_text.to_lower() else 2
+		var c: Dictionary = await PetTools.calendar(self, days)
+		tool_used.emit("get_calendar", str(c.summary))
+		return str(c.summary)
+	return ""
+
+
 ## E-posta isteği modelsiz yapılır (model kapalıysa ya da aracı çağırmadıysa).
 ## Dönüş: söylenecek cevap ("" = e-posta isteği değil).
 ## "Her gün 9'da maillerimi kontrol et" gibi tekrar eden görev isteğini modelsiz kurar.
@@ -254,14 +306,15 @@ func compose_email(request: String) -> Dictionary:
 	var o := build_opts()
 	o["structured"] = false
 	o["max_tokens"] = maxi(int(o.get("max_tokens", 120)), 400)
-	var r: Dictionary = await _provider().chat(self,
-		"Kullanıcının isteğine göre kısa, kibar bir e-posta yazarsın. İlk satır 'Konu: ...' olsun, sonra boş bir satır, sonra e-postanın metni. Yalnızca e-postayı yaz, başka açıklama ekleme.",
-		[{"role": "user", "content": request}], o)
+	var prompt := "Kullanıcının isteğine göre kısa, kibar bir e-posta yazarsın. İlk satır 'Konu: ...' olsun, sonra boş bir satır, sonra e-postanın metni. Yalnızca e-postayı yaz, başka açıklama ekleme."  # i18n-skip
+	if Lang.is_en():
+		prompt = "You write a short, polite email based on the user's request. The first line is 'Subject: ...', then an empty line, then the body of the email. Write only the email in English, with no other explanation."
+	var r: Dictionary = await _provider().chat(self, prompt, [{"role": "user", "content": request}], o)
 	if not r.ok:
 		return {"subject": "", "body": ""}
 	var text := ResponseParser.clean(str(r.text))
 	var subject := ""
-	var m := RegEx.create_from_string("(?im)^\\s*\\**konu\\**\\s*:\\s*(.+)$").search(text)
+	var m := RegEx.create_from_string("(?im)^\\s*\\**(?:konu|subject)\\**\\s*:\\s*(.+)$").search(text)
 	if m:
 		subject = m.get_string(1).strip_edges()
 		text = text.substr(m.get_end())
@@ -278,7 +331,7 @@ func _email_fallback(user_text: String) -> String:
 		var subject := str(mail.subject)
 		var body := str(mail.body)
 		email_draft.emit(addr.get_string() if addr else "", subject, body)
-		return "Taslağı hazırladım! Kontrol et, beğenirsen Gönder'e bas." if not body.is_empty() else "Taslak penceresini açtım. Yazıp kontrol et, sonra Gönder'e bas!"
+		return Lang.t("Taslağı hazırladım! Kontrol et, beğenirsen Gönder'e bas.") if not body.is_empty() else Lang.t("Taslak penceresini açtım. Yazıp kontrol et, sonra Gönder'e bas!")
 	if RegEx.create_from_string(PetTools.EMAIL_CHECK_PATTERN).search(user_text):
 		var c: Dictionary = await PetTools.check_email(self)
 		tool_used.emit("check_email", str(c.summary))
@@ -293,16 +346,16 @@ func tools_enabled() -> bool:
 ## Model yokken arama sonucundan kısa bir cevap: ilk sonucun ilk cümlesi.
 static func _search_reply(found: Dictionary) -> String:
 	if not found.get("ok", false):
-		return str(found.get("error", "Arama yapılamadı."))
+		return str(found.get("error", Lang.t("Arama yapılamadı.")))
 	var items: Array = found.get("sonuclar", [])
 	if items.is_empty():
-		return "İnternette bununla ilgili bir şey bulamadım."
+		return Lang.t("İnternette bununla ilgili bir şey bulamadım.")
 	var first: Dictionary = items[0]
 	var text := str(first.ozet)
 	var m := RegEx.create_from_string("^(.{40,220}?[.!?])\\s").search(text + " ")
 	if m:
 		text = m.get_string(1)
-	return "Buldum! %s: %s" % [first.baslik, text]
+	return Lang.t("Buldum! %s: %s") % [first.baslik, text]
 
 
 ## Konuşmayı hafızaya yazar; mesaj hatırlamaya değerse not olarak da saklar.
@@ -331,19 +384,22 @@ func react_to_event(event_type: String) -> bool:
 ## Ayarlar ekranındaki "Bağlantıyı test et" butonu için.
 func test_connection() -> Dictionary:
 	if not is_enabled():
-		return {"ok": false, "message": "Yapay zekâ kapalı."}
+		return {"ok": false, "message": Lang.t("Yapay zekâ kapalı.")}
 	if busy:
-		return {"ok": false, "message": "Şu an başka bir istek çalışıyor."}
+		return {"ok": false, "message": Lang.t("Şu an başka bir istek çalışıyor.")}
 	busy = true
 	var opts := build_opts()
 	var started := Time.get_ticks_msec()
-	var res: Dictionary = await _provider().chat(self, "Kısa cevap ver.", [{"role": "user", "content": "Merhaba! Tek kelimeyle selam ver."}], opts)
+	var hello: Array = ["Kısa cevap ver.", "Merhaba! Tek kelimeyle selam ver."]  # i18n-skip
+	if Lang.is_en():
+		hello = ["Answer briefly.", "Hello! Say hi in one word."]
+	var res: Dictionary = await _provider().chat(self, str(hello[0]), [{"role": "user", "content": str(hello[1])}], opts)
 	busy = false
 	var ms := Time.get_ticks_msec() - started
 	if not res.ok:
 		return {"ok": false, "message": friendly_error(res, opts)}
 	var reply: String = ResponseParser.parse(res.text).reply
-	return {"ok": true, "message": "Bağlandı (%.1f sn): %s" % [ms / 1000.0, reply.left(60)]}
+	return {"ok": true, "message": Lang.t("Bağlandı (%.1f sn): %s") % [ms / 1000.0, reply.left(60)]}
 
 
 func list_models() -> Dictionary:
@@ -370,7 +426,7 @@ func _complete(user_text: String, feel := Emotion.make(Emotion.NEUTRAL, 0)) -> D
 	var context := memory.build_context(user_text)
 	var follow := memory.follow_up()
 	var messages: Array = memory.history_for_prompt()
-	var content := user_text if context.is_empty() else "%s\n\nKullanıcının yeni mesajı: %s" % [context.strip_edges(), user_text]
+	var content := user_text if context.is_empty() else "%s\n\nKullanıcının yeni mesajı: %s" % [context.strip_edges(), user_text]  # i18n-skip
 	var image := _screen_image
 	_screen_image = ""
 	if not image.is_empty():
@@ -380,11 +436,11 @@ func _complete(user_text: String, feel := Emotion.make(Emotion.NEUTRAL, 0)) -> D
 		var look_opts := opts.duplicate()
 		look_opts["max_tokens"] = maxi(int(opts.get("max_tokens", 120)), 220)
 		look_opts["structured"] = false
-		var described: Dictionary = await _provider().chat(self, "Ekran görüntülerini kısa ve doğru tarif edersin.",
+		var described: Dictionary = await _provider().chat(self, "Ekran görüntülerini kısa ve doğru tarif edersin.",  # i18n-skip
 			[{"role": "user", "content": _provider().image_content(DESCRIBE_SCREEN, image)}], look_opts)
 		if not described.ok:
 			return await _after_reply(described, opts, user_text, feel, follow, true)
-		content += "\n\n(Kullanıcının ekranında şunlar var: %s)\nBuna sevimli bir dille, ne gördüğünü somut olarak söyleyerek 1-2 cümle yorum yap. Tarifte olmayanı uydurma." % str(described.text).strip_edges().left(700)
+		content += "\n\n(Kullanıcının ekranında şunlar var: %s)\nBuna sevimli bir dille, ne gördüğünü somut olarak söyleyerek 1-2 cümle yorum yap. Tarifte olmayanı uydurma." % str(described.text).strip_edges().left(700)  # i18n-skip
 		messages.append({"role": "user", "content": content})
 		var seen: Dictionary = await _provider().chat(self, system, messages, opts)
 		return await _after_reply(seen, opts, user_text, feel, follow, false)
@@ -398,7 +454,7 @@ func _after_reply(res: Dictionary, opts: Dictionary, user_text: String, feel: Di
 	if not res.ok:
 		var code := int(res.get("code", 0))
 		if with_image and code >= 400 and code < 500:
-			failed.emit("Bu model ekran görüntüsünü göremiyor. Görüntü anlayabilen bir model seç (ör. LM Studio'da Qwen2.5-VL ya da Gemma 3, bulutta Claude veya GPT).")
+			failed.emit(Lang.t("Bu model ekran görüntüsünü göremiyor. Görüntü anlayabilen bir model seç (ör. LM Studio'da Qwen2.5-VL ya da Gemma 3, bulutta Claude veya GPT)."))
 		else:
 			failed.emit(friendly_error(res, opts))
 		return {}
@@ -423,9 +479,11 @@ func _after_reply(res: Dictionary, opts: Dictionary, user_text: String, feel: Di
 			parsed.reply = str(q.text)
 			tool_used.emit("pati", str(q.text))
 		elif str(q.text).is_empty():
-			var mail: String = await _email_fallback(user_text)
-			if not mail.is_empty():
-				parsed.reply = mail
+			var net: String = await _net_fallback(user_text)
+			if net.is_empty():
+				net = await _email_fallback(user_text)
+			if not net.is_empty():
+				parsed.reply = net
 	# Hatırlama sorusunda model hafızayı kullanmadıysa notlardan cevap ver.
 	if PetMemory.is_recall(user_text) and not memory.mentions_memory(parsed.reply, user_text):
 		var recalled := memory.recall_answer(user_text)
@@ -440,7 +498,7 @@ func _after_reply(res: Dictionary, opts: Dictionary, user_text: String, feel: Di
 		# Model anlamlı bir cümle kuramadıysa, seçtiği ruh hâline uyan hazır bir cümle söyle.
 		var canned := _canned(canned_category(parsed.action, parsed.mood), "")
 		if canned.is_empty():
-			failed.emit("Model anlaşılır bir cevap vermedi.")
+			failed.emit(Lang.t("Model anlaşılır bir cevap vermedi."))
 			return {}
 		parsed.reply = canned
 	return parsed
@@ -462,7 +520,7 @@ func _chat_with_tools(system: String, messages: Array, opts: Dictionary, user_te
 		found = await WebSearch.search(self, WebSearch.clean_query(user_text))
 		tool_used.emit("web_search", WebSearch.summary(found))
 		var last: Dictionary = messages.back()
-		last["content"] = "%s\n\nSoru: %s\nYukarıdaki internet bilgisini kullanarak bu soruya 1-2 cümleyle, kendi sözlerinle cevap ver. Bilgide olmayanı uydurma." % [
+		last["content"] = "%s\n\nSoru: %s\nYukarıdaki internet bilgisini kullanarak bu soruya 1-2 cümleyle, kendi sözlerinle cevap ver. Bilgide olmayanı uydurma." % [  # i18n-skip
 			WebSearch.as_context(found, 1 if not is_cloud() else WebSearch.MAX_RESULTS), user_text]
 		searched = true
 	var native_search: bool = WebSearch.backend() == "claude" and preset().kind == "anthropic" and tools_enabled()
@@ -494,7 +552,7 @@ func _chat_with_tools(system: String, messages: Array, opts: Dictionary, user_te
 		var offered: Array = (round_opts.tools as Array).map(func(d: Dictionary) -> String: return d.name)
 		for call in calls:
 			if not str(call.name) in offered:   # modele sunulmamış bir araç: çalıştırma
-				results.append("Bu araç şu an kullanılamıyor.")
+				results.append("Bu araç şu an kullanılamıyor.")  # i18n-skip
 				continue
 			var out: Dictionary = await PetTools.execute_async(self, str(call.name), call.args)
 			results.append(out.content)
@@ -523,20 +581,20 @@ func friendly_error(res: Dictionary, opts: Dictionary) -> String:
 	var msg: String
 	match code:
 		401, 403:
-			msg = "API anahtarı hatalı ya da eksik."
+			msg = Lang.t("API anahtarı hatalı ya da eksik.")
 		404:
-			msg = "Adres ya da model bulunamadı."
+			msg = Lang.t("Adres ya da model bulunamadı.")
 		429:
-			msg = "Çok fazla istek ya da kota doldu, biraz sonra dene."
+			msg = Lang.t("Çok fazla istek ya da kota doldu, biraz sonra dene.")
 		0:
 			# "Ulaşılamadı" yalnızca gerçekten bağlanılamadıysa; diğer durumlarda asıl sebebi göster.
-			var unreachable := detail.is_empty() or "bağlanılamadı" in detail
+			var unreachable := detail.is_empty() or "bağlanılamadı" in detail or detail.begins_with("Could not connect")  # i18n-skip
 			if unreachable and preset().kind == "openai" and not is_cloud():
-				msg = "Modele ulaşılamadı. Yerel sunucu (ör. LM Studio) açık mı?"
+				msg = Lang.t("Modele ulaşılamadı. Yerel sunucu (ör. LM Studio) açık mı?")
 			else:
 				msg = detail
 		_:
-			msg = "Sunucu hatası (%d)." % code if code >= 500 else detail
+			msg = Lang.t("Sunucu hatası (%d).") % code if code >= 500 else detail
 	if code != 0 and not detail.is_empty() and detail != msg:
 		msg += " (" + detail.left(120) + ")"
 	return msg
@@ -553,7 +611,8 @@ static func canned_category(action: String, mood: int) -> String:
 
 
 func _canned(category: String, fallback: String) -> String:
-	var list: Array = pack.get("phrases", {}).get(category, [])
+	var phrases: Dictionary = Lang.pack_value(pack, "phrases", {})
+	var list: Array = phrases.get(category, [])
 	return str(list.pick_random()) if not list.is_empty() else fallback
 
 
@@ -572,7 +631,7 @@ func request_json(method: int, url: String, headers: PackedStringArray, body: Va
 	var err := http.request(url, headers, method, payload)
 	if err != OK:
 		http.queue_free()
-		return {"ok": false, "code": 0, "data": null, "text": "", "error": "İstek başlatılamadı (%s). Adresi kontrol et." % error_string(err)}
+		return {"ok": false, "code": 0, "data": null, "text": "", "error": Lang.t("İstek başlatılamadı (%s). Adresi kontrol et.") % error_string(err)}
 	var out: Array = await http.request_completed
 	http.queue_free()
 	var result: int = out[0]
@@ -581,17 +640,18 @@ func request_json(method: int, url: String, headers: PackedStringArray, body: Va
 	if result != HTTPRequest.RESULT_SUCCESS:
 		return {"ok": false, "code": 0, "data": null, "text": "", "error": _result_text(result)}
 	var text := raw.get_string_from_utf8()
-	var data: Variant = JSON.parse_string(text) if not text.is_empty() else null
+	var head := text.strip_edges().left(1)
+	var data: Variant = JSON.parse_string(text) if head == "{" or head == "[" else null
 	return {"ok": code >= 200 and code < 300, "code": code, "data": data, "text": text, "error": ""}
 
 
 static func _result_text(result: int) -> String:
 	match result:
 		HTTPRequest.RESULT_CANT_CONNECT, HTTPRequest.RESULT_CANT_RESOLVE, HTTPRequest.RESULT_CONNECTION_ERROR:
-			return "Sunucuya bağlanılamadı."
+			return Lang.t("Sunucuya bağlanılamadı.")
 		HTTPRequest.RESULT_TIMEOUT:
-			return "Zaman aşımı: model çok uzun düşündü."
+			return Lang.t("Zaman aşımı: model çok uzun düşündü.")
 		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
-			return "Güvenli bağlantı (TLS) kurulamadı."
+			return Lang.t("Güvenli bağlantı (TLS) kurulamadı.")
 		_:
-			return "Bağlantı hatası (%d)." % result
+			return Lang.t("Bağlantı hatası (%d).") % result
