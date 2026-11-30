@@ -84,7 +84,7 @@ func _init() -> void:
 	_every.min_value = TaskScheduler.MIN_INTERVAL
 	_every.max_value = 24 * 60
 	_every.step = 5
-	_every.suffix = "dk"
+	_every.suffix = Lang.t("dk")
 	_every_row = UIHelpers.row(form, "Her", _every, 110)
 
 	var buttons := HBoxContainer.new()
@@ -124,9 +124,9 @@ func _refresh() -> void:
 	for t in Brain.tasks.items:
 		var label := TaskScheduler.describe(t)
 		if not bool(t.get("enabled", true)):
-			label = "(kapalı) " + label
+			label = Lang.t("(kapalı) %s") % label
 		_list.add_item(label)
-		_list.set_item_tooltip(_list.item_count - 1, "Sonraki: " + Reminders.format_local(int(t.next_run)) if int(t.next_run) > 0 else "")
+		_list.set_item_tooltip(_list.item_count - 1, Lang.t("Sonraki: %s") % Reminders.format_local(int(t.next_run)) if int(t.next_run) > 0 else "")
 
 
 func _new_task() -> void:
@@ -152,7 +152,7 @@ func _load_task(t: Dictionary) -> void:
 	var s: Dictionary = t.get("schedule", {})
 	_enabled.button_pressed = bool(t.get("enabled", true))
 	_action.selected = maxi(0, TaskScheduler.ACTIONS.find(str(t.action)))
-	_text.text = str(p.get("message", p.get("prompt", "")))
+	_text.text = str(p.get("message", p.get("prompt", p.get("city", ""))))
 	_to.text = str(p.get("to", ""))
 	_kind.selected = maxi(0, TaskScheduler.KINDS.find(str(s.get("kind", "daily"))))
 	_time.text = str(s.get("time", "09:00"))
@@ -161,7 +161,7 @@ func _load_task(t: Dictionary) -> void:
 	for cb in _day_boxes:
 		var d: int = cb.get_meta("day")
 		cb.button_pressed = d in days or float(d) in days
-	_status.text = "Sonraki çalışma: " + Reminders.format_local(int(t.next_run)) if int(t.next_run) > 0 else ""
+	_status.text = Lang.t("Sonraki çalışma: %s") % Reminders.format_local(int(t.next_run)) if int(t.next_run) > 0 else ""
 	_update_rows()
 
 
@@ -169,9 +169,9 @@ func _update_rows() -> void:
 	var action: String = TaskScheduler.ACTIONS[_action.selected]
 	var kind: String = TaskScheduler.KINDS[_kind.selected]
 	_text_label.text = {"remind": "Hatırlatılacak", "check_email": "Not (isteğe bağlı)",
-		"draft_email": "Ne yazılsın", "ask": "Soru"}.get(action, "Metin")
+		"draft_email": "Ne yazılsın", "ask": "Soru", "weather": "Şehir (isteğe bağlı)", "calendar": "Not (isteğe bağlı)"}.get(action, "Metin")
 	_text.placeholder_text = {"remind": "Su iç", "check_email": "", "draft_email": "Haftalık rapor maili",
-		"ask": "Bana günün sözünü söyle"}.get(action, "")
+		"ask": "Bana günün sözünü söyle", "weather": "İstanbul", "calendar": ""}.get(action, "")
 	_to_row.visible = action == "draft_email"
 	_time_row.visible = kind != "interval"
 	_days_row.visible = kind == "weekly"
@@ -206,6 +206,8 @@ func _save() -> void:
 			params.prompt = _text.text.strip_edges()
 		"ask":
 			params.prompt = _text.text.strip_edges()
+		"weather":
+			params.city = _text.text.strip_edges()
 	if _editing == -1:
 		var res := Brain.tasks.add(action, params, schedule)
 		if not res.ok:
@@ -222,7 +224,7 @@ func _save() -> void:
 	for i in Brain.tasks.items.size():
 		if int(Brain.tasks.items[i].id) == _editing:
 			_list.select(i)
-	_status.text = "Kaydedildi. Sonraki çalışma: " + Reminders.format_local(int(Brain.tasks.find(_editing).next_run))
+	_status.text = Lang.t("Kaydedildi. Sonraki çalışma: %s") % Reminders.format_local(int(Brain.tasks.find(_editing).next_run))
 
 
 func _delete() -> void:

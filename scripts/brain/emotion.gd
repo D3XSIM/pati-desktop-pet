@@ -159,9 +159,9 @@ static func blend(parsed: Dictionary, feel: Dictionary) -> Dictionary:
 
 static func prompt_hint(feel: Dictionary) -> String:
 	var hint: String = HINTS.get(feel.get("emotion", NEUTRAL), "")
-	return "" if hint.is_empty() else "\nŞu anki mesajın duygusu: " + hint
+	return "" if hint.is_empty() else "\nŞu anki mesajın duygusu: " + hint  # i18n-skip
 
 
 static func line(emotion: String) -> String:
 	var options: Array = LINES.get(emotion, [])
-	return "" if options.is_empty() else str(options.pick_random())
+	return "" if options.is_empty() else Lang.t(str(options.pick_random()))

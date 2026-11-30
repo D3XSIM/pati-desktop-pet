@@ -1,6 +1,7 @@
 # Godot
 .godot/
 /build/
+/dist/
 *.translation
 export_credentials.cfg
 .mono/

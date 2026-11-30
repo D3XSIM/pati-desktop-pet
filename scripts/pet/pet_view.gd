@@ -30,6 +30,11 @@ func play(_name: StringName) -> void:
 	pass
 
 
+## Başa aksesuar takar ("" = çıkar). Yalnızca 2D karakterlerde desteklenir.
+func set_accessory(_id: String) -> void:
+	pass
+
+
 func has_anim(_name: StringName) -> bool:
 	return false
 

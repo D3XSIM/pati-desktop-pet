@@ -4,4 +4,4 @@ extends BaseProvider
 
 
 func chat(_brain: Node, _system: String, _messages: Array, _opts: Dictionary) -> Dictionary:
-	return fail("Yapay zekâ kapalı.")
+	return fail(Lang.t("Yapay zekâ kapalı."))

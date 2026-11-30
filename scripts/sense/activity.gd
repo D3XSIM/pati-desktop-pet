@@ -98,6 +98,7 @@ func feed(sample: Dictionary) -> String:
 
 
 ## Modele verilecek kısa açıklama (yalnızca etkinliğin adı; başlık ya da uygulama adı yok).
+# i18n-skip-begin (modele gider)
 static func describe(activity: String) -> String:
 	return {
 		MUSIC: "Kullanıcı şu an müzik dinliyor.",
@@ -106,3 +107,4 @@ static func describe(activity: String) -> String:
 		CODING: "Kullanıcı şu an kod yazıyor.",
 		AWAY: "Kullanıcı bir süredir bilgisayarın başında değildi.",
 	}.get(activity, "")
+# i18n-skip-end

@@ -23,6 +23,8 @@ var scale_factor := 3
 var facing := 1
 var sleeping := false
 var rng := RandomNumberGenerator.new()
+var ball: PetBall = null           # top oyunu sürerken sahnedeki top
+var home_offset := 0.0             # maskot modunda köşeden kayma (iki hayvan yan yana dursun)
 
 var _press_pos := Vector2.ZERO
 var _pressed := false
@@ -110,11 +112,16 @@ func is_mascot_mode() -> bool:
 func home_position() -> Vector2:
 	var margin := size().x * 0.75
 	var x := min_x() + margin if Settings.g("corner") == "left" else max_x() - margin
+	x += home_offset if Settings.g("corner") == "left" else -home_offset
 	return Vector2(clampf(x, min_x(), max_x()), floor_y())
 
 
 func walk_speed() -> float:
 	return float(pack.get("walk_speed", 40)) * scale_factor / 4.0 * 2.0 * float(Settings.g("speed"))
+
+
+func set_accessory(id: String) -> void:
+	view.set_accessory(id)
 
 
 func play(anim: StringName) -> void:
@@ -143,13 +150,15 @@ func mouse_local() -> Vector2:
 func say(text: String, duration := -1.0) -> void:
 	if text.strip_edges().is_empty():
 		return
+	text = Lang.t(text)   # sabit cümleler İngilizcede çevrilir (model cevapları sözlükte yoktur)
 	if duration < 0:
 		duration = clampf(2.5 + text.length() * 0.06, 2.5, 9.0)
 	said.emit(text, duration)
 
 
+## İngilizcede paketin "phrases_en" cümleleri kullanılır (yoksa Türkçeleri).
 func random_phrase(category: String) -> String:
-	var phrases: Dictionary = pack.get("phrases", {})
+	var phrases: Dictionary = Lang.pack_value(pack, "phrases", {})
 	var list: Array = phrases.get(category, [])
 	if list.is_empty():
 		return ""

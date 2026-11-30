@@ -66,6 +66,9 @@ func _init() -> void:
 	_label.add_theme_font_size_override("font_size", FONT_SIZE)
 	_label.add_theme_color_override("font_color", TEXT_COLOR)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Godot'nun kendiliğinden çevirisi kapalı: metin show_text'te açıkça çevrilir ki balonun
+	# boyu (ölçülen metin) ile görünen metin aynı olsun.
+	_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_scroll.add_child(_label)
 	_line_h = _label.get_theme_font("font").get_height(FONT_SIZE) + _label.get_theme_constant("line_spacing")
 
@@ -91,7 +94,10 @@ func _style_scrollbar(bar: VScrollBar) -> void:
 	bar.mouse_exited.connect(_on_mouse_left)
 
 
+## Sabit (Pati'nin kendi) cümleleri İngilizce arayüzde çevrilir; model cevapları sözlükte
+## olmadığından olduğu gibi kalır.
 func show_text(text: String, duration: float) -> void:
+	text = Lang.t(text)
 	_label.text = text
 	var font := _label.get_theme_font("font")
 	var one_line := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)

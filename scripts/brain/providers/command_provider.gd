@@ -13,9 +13,9 @@ extends BaseProvider
 func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dictionary:
 	var template := str(opts.get("command", "")).strip_edges()
 	if template.is_empty():
-		return fail("Komut şablonu boş. Ayarlardan bir komut gir.")
+		return fail(Lang.t("Komut şablonu boş. Ayarlardan bir komut gir."))
 	if not "{prompt}" in template:
-		return fail("Komut şablonunda {prompt} yer tutucusu olmalı.")
+		return fail(Lang.t("Komut şablonunda {prompt} yer tutucusu olmalı."))
 	var prompt := Personality.flatten(system, messages)
 	var args := split_args(template)
 	for i in args.size():
@@ -29,14 +29,14 @@ func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dic
 	while thread.is_alive():
 		if Time.get_ticks_msec() > deadline:
 			brain.keep_thread(thread)   # süreç bitince temizlenecek
-			return fail("Komut zaman aşımına uğradı.")
+			return fail(Lang.t("Komut zaman aşımına uğradı."))
 		await brain.get_tree().create_timer(0.1).timeout
 	var out: Dictionary = thread.wait_to_finish()
 	if int(out.code) != 0 and str(out.text).strip_edges().is_empty():
-		return fail("Komut hata kodu döndürdü (%d). Komutu terminalde deneyip kontrol et." % int(out.code))
+		return fail(Lang.t("Komut hata kodu döndürdü (%d). Komutu terminalde deneyip kontrol et.") % int(out.code))
 	var text := strip_echo(str(out.text), prompt)
 	if text.is_empty():
-		return fail("Komut boş çıktı verdi.")
+		return fail(Lang.t("Komut boş çıktı verdi."))
 	return success(text)
 
 

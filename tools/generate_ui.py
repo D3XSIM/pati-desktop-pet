@@ -21,6 +21,14 @@ COLORS = {
     "h": (255, 255, 252, 255),    # üstteki parlak çizgi
     "l": (226, 190, 230, 255),    # alttaki lila gölge
     "p": (255, 150, 178, 255),    # pati imlecinin pembe yastıkları
+    "r": (232, 72, 86, 255),      # top: kırmızı
+    "d": (168, 40, 62, 255),      # top: koyu kırmızı (gölge)
+    "w": (255, 245, 224, 255),    # top: krem bant
+    "s": (255, 196, 200, 255),    # top: parlama
+    "y": (255, 214, 90, 255),     # aksesuar: sarı
+    "g": (240, 180, 40, 255),     # aksesuar: altın
+    "G": (190, 128, 30, 255),     # aksesuar: koyu altın
+    "b": (96, 168, 240, 255),     # aksesuar: mavi
     ".": (0, 0, 0, 0),
 }
 SCALE = 2         # karakterlerle aynı piksel boyutu: 1 çizim pikseli = 2 ekran pikseli
@@ -128,6 +136,29 @@ PAW = [
 ]
 
 
+# Top (karakterle aynı piksel ölçeğinde çizilir: 1 çizim pikseli = 1 doku pikseli).
+BALL = [
+    "...OOOO...",
+    ".OOrssrOO.",
+    ".OrrsrrrO.",
+    "OrrrrrrrdO",
+    "OwwwwwwwwO",
+    "OwwwwwwwwO",
+    "OrrrrrrrdO",
+    ".OrrrrrddO",
+    ".OOrrddOO.",
+    "...OOOO...",
+]
+
+
+# Gardırop aksesuarları artık proje sahibinin çizimlerinden kesiliyor: tools/extract_accessories.py
+
+
+def native(art: list[str]) -> tuple[int, int, list[bytes]]:
+    rows = [b"".join(bytes(COLORS[ch]) for ch in line) for line in art]
+    return len(art[0]), len(art), rows
+
+
 def scaled(art: list[str]) -> tuple[int, int, list[bytes]]:
     rows = []
     for line in art:
@@ -159,7 +190,7 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8")
     check = "--check" in sys.argv
     stale = []
-    for name, fn in (("bubble.png", bubble), ("bubble_tail.png", tail), ("input.png", input_box), ("cursor_paw.png", paw)):
+    for name, fn in (("bubble.png", bubble), ("bubble_tail.png", tail), ("input.png", input_box), ("cursor_paw.png", paw), ("ball.png", lambda: native(BALL))):
         path = os.path.join(ROOT, "assets", "ui", name)
         w, h, rows = fn()
         png, raw = encode_png(w, h, rows)

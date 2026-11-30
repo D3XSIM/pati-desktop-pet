@@ -1,34 +1,36 @@
-# Pati 1.0.0 🐾
+# Pati 1.1.0 🐾
 
-Ekranında yaşayan, seni anlayan küçük bir arkadaş: piksel art **Kuki** (Shiba) ve **Nane** (bebek ejderha).
-İstersen kendi yapay zekâ modelini bağlarsın; bağlamasan da Pati yaşar, konuşur, oynar.
+Kuki artık top oynuyor, şapka takıyor, seviye atlıyor ve arkadaşını çağırabiliyor. Windows'ta da tek tıkla kuruluyor ve kendini güncelliyor.
 
 ## İndir ve çalıştır
 
 | Sistem | Dosya | Çalıştır |
 |---|---|---|
-| Windows | `Pati-v1.0.0-windows.zip` | Zip'i çıkar, `Pati.exe` |
-| Linux | `Pati-v1.0.0-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
-| macOS | `Pati-v1.0.0-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
-
-Kurulum gerekmez. Pati ekranın sağ alt köşesinde belirir; görev çubuğunda görünmez, **tepsi ikonundan** ya da **sağ tıklayarak** yönetilir.
+| **Windows (önerilen)** | `Pati-v1.1.0-windows-setup.exe` | Çalıştır, kur. Yönetici izni istemez, Başlat menüsüne eklenir |
+| Windows (kurulumsuz) | `Pati-v1.1.0-windows.zip` | Zip'i çıkar, `Pati.exe` |
+| Linux | `Pati-v1.1.0-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
+| macOS | `Pati-v1.1.0-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
 
 > Windows SmartScreen "tanınmayan uygulama" diyebilir: **Ek bilgi → Yine de çalıştır**. Uygulama imzasız olduğu için böyle; kaynak kodu bu depoda.
 
-## Neler var
+v1.0.0 kullanıyorsan anıların, ayarların ve görevlerin aynen kalır; kurulum programını çalıştırman ya da yeni zip'i açman yeter.
 
-- **Canlı karakter**: yürür, zıplar, uyur, fareyle tutup fırlatılır; açlık, enerji, mutluluk. Fareyle sevince kalpler çıkar.
-- **Tıkla ve konuş**: karaktere tıkla, yaz, Enter. Duygunu anlar: üzücü bir şey anlatınca o da üzülür.
-- **Hafıza**: anlattıklarını ve eski sohbetleri hatırlar; tüm sohbetlerin gün gün açılabilir.
-- **Ekranı anlar** (Windows): müzik açınca kulaklık takıp dans eder, okurken gözlük takar, uzaklaşınca uyur.
-- **Araçlar**: saat, hatırlatıcı, hesap makinesi, internette arama, e-posta kontrolü ve taslak (sen onaylamadan gitmez), tekrar eden görevler ("her gün 9'da maillerimi kontrol et").
-- **İstediğin modeli bağla**: LM Studio, llama.cpp, KoboldCpp, Jan, Ollama, terminal komutu ya da kendi API anahtarınla OpenAI, Claude, Gemini, OpenRouter, Groq, DeepSeek, Mistral.
+## Yenilikler
 
-Model önerisi: LM Studio'da **Gemma 3 4B** (Türkçesi iyi, ekrana da bakabilir) ya da daha hafif **Qwen 2.5 1.5B**.
+- **Kurulum programı ve otomatik güncelleme**: Yeni sürüm çıkınca Kuki söyler; *Sağ tık → Güncelle* deyince indirir, GitHub'daki SHA-256 özetiyle doğrular, kurar ve yeniden açılır.
+- **Top oyunu**: *Sağ tık → Oyna* ya da topu fareyle fırlat; Kuki koşup yakalar ve geri getirir.
+- **Gardırop**: Bere, parti şapkası, taç, fiyonk, çiçek. Seviye atladıkça açılır; *Sağ tık → Dolap ve başarımlar*.
+- **Seviye ve 13 başarım**: Sevmek, beslemek, sohbet, top ve odak XP kazandırır.
+- **İki hayvan**: *Sağ tık → Arkadaşını çağır*. Kuki ile Nane kendi aralarında sohbet eder, birlikte dans eder.
+- **Odak modu (Pomodoro)**: 25 dk odak, 5 dk mola; "25 dakika odaklanmam lazım" demen yeter.
+- **Günün özeti**: Akşam ne yaptığınızı anlatır.
+- **Hava durumu** (anahtarsız) ve **takvim** (iCal adresi): "Yarın yağmur var mı?", "Takvimimde bugün ne var?"
+- **Pil uyarısı** (dizüstü) ve **güncelleme kontrolü**.
+- **İngilizce arayüz**: Ayarlar → Genel → Dil / Language.
+- **Karakter yap**: Kendi çizimlerinden yeni bir karakter paketi.
 
 ## Gizlilik
 
-Telemetri yok. Hafıza, görevler ve ayarlar yalnızca bilgisayarında durur; API anahtarı ve e-posta şifresi şifreli saklanır.
-Ekran görüntüsü yalnızca "ekranıma bak" dediğinde alınır. İnternette aramada yalnızca arama sorgusu gönderilir.
+Telemetri yok. Güncelleme kontrolü yalnızca GitHub'dan en son sürümün bilgisini okur (Ayarlar'dan kapatılabilir); kurulum dosyası yalnızca sen "Güncelle"ye basınca indirilir.
 
 Tüm değişiklikler: [CHANGELOG.md](https://github.com/D3XSIM/pati-desktop-pet/blob/main/CHANGELOG.md)

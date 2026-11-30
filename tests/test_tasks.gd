@@ -107,7 +107,7 @@ func test_relevant_tool_groups() -> void:
 	assert_true("set_reminder" in r)
 	assert_false("create_task" in r)
 	assert_true(names.call("12*7 kaç eder?").has("calculate"))
-	assert_eq(PetTools.definitions(false, "").size(), PetTools.DEFINITIONS.size() + 4, "bulutta hepsi (taslak + 3 görev aracı)")
+	assert_eq(PetTools.definitions(false, "").size(), PetTools.DEFINITIONS.size() + 5, "bulutta hepsi (taslak, hava, 3 görev aracı; takvim bağlı değil)")
 
 
 func test_model_creates_task_through_brain() -> void:

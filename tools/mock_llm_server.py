@@ -15,11 +15,65 @@ Anthropic taklidi için anahtar olarak "test-key" kullan; başka anahtar 401 dö
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VALID_KEY = "test-key"
+
+
+# --- Hava durumu / takvim / güncelleme taklitleri (Weather, CalendarIcs, UpdateCheck testleri) ---
+GEO_PLACES = {
+    "istanbul": {"name": "İstanbul", "country": "Türkiye", "latitude": 41.01384, "longitude": 28.94966},
+    "ankara": {"name": "Ankara", "country": "Türkiye", "latitude": 39.91987, "longitude": 32.85427},
+}
+
+FORECAST = {
+    "latitude": 41.0, "longitude": 28.95, "timezone": "Europe/Istanbul",
+    "current": {"time": "2026-12-01T09:00", "temperature_2m": 12.4, "weather_code": 61, "wind_speed_10m": 14.2},
+    "daily": {"time": ["2026-12-01", "2026-12-02"], "temperature_2m_max": [15.2, 13.1],
+              "temperature_2m_min": [8.6, 7.9], "precipitation_probability_max": [70, 40], "weather_code": [61, 80]},
+}
+
+# Kurulum dosyası taklidi: /gh/download/ altından iner, özeti "digest" alanında verilir (GitHub gibi).
+SETUP_NAME = "Pati-v9.9.9-windows-setup.exe"
+SETUP_BYTES = b"MZ" + b"pati-sahte-kurulum " * 200
+RELEASES = {
+    "D3XSIM/pati-desktop-pet": {"tag_name": "v1.1.0", "name": "Pati 1.1.0",
+                                "html_url": "https://github.com/D3XSIM/pati-desktop-pet/releases/tag/v1.1.0"},
+    "D3XSIM/kurulumlu": {"tag_name": "v9.9.9", "name": "Pati 9.9.9", "html_url": "https://example.invalid/r",
+                         "assets": [
+                             {"name": "Pati-v9.9.9-linux.zip", "size": 10, "digest": "sha256:" + "0" * 64,
+                              "browser_download_url": "http://127.0.0.1:8765/gh/download/Pati-v9.9.9-linux.zip"},
+                             {"name": SETUP_NAME, "size": len(SETUP_BYTES),
+                              "digest": "sha256:" + hashlib.sha256(SETUP_BYTES).hexdigest(),
+                              "browser_download_url": "http://127.0.0.1:8765/gh/download/" + SETUP_NAME},
+                         ]},
+}
+
+TEST_ICS = "\r\n".join([
+    "BEGIN:VCALENDAR",
+    "PRODID:-//Google Inc//Google Calendar 70.9054//EN",
+    "VERSION:2.0",
+    "X-WR-CALNAME:Pati Test",
+    "BEGIN:VEVENT",
+    "DTSTART:20261202T063000Z",
+    "DTEND:20261202T071500Z",
+    "UID:dis@ornek.test",
+    "SUMMARY:Diş hekimi",
+    "LOCATION:Kadıköy\\, İstanbul",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "DTSTART;TZID=Europe/Istanbul:20261201T140000",
+    "DTEND;TZID=Europe/Istanbul:20261201T150000",
+    "RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=3",
+    "UID:haftalik@ornek.test",
+    "SUMMARY:Ekip toplantısı",
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+])
 
 
 def last_user_text(messages: list) -> str:
@@ -67,6 +121,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_text(self, code: int, text: str, ctype: str) -> None:
+        body = text.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _body(self) -> dict:
         length = int(self.headers.get("Content-Length", 0))
         try:
@@ -83,6 +145,44 @@ class Handler(BaseHTTPRequestHandler):
                 {"title": f"{q} - Sahte Ansiklopedi", "url": "https://ornek.test/1",
                  "content": f"{q} hakkında sahte bir özet. Bu bir test sonucudur."},
                 {"title": "İkinci sonuç", "url": "https://ornek.test/2", "content": "Başka bir şey."}]})
+        if path == "/geo/v1/search":   # Open-Meteo geocoding taklidi
+            from urllib.parse import parse_qs, urlparse
+            name = parse_qs(urlparse(self.path).query).get("name", [""])[0]
+            place = GEO_PLACES.get(name.replace("İ", "i").replace("I", "ı").lower())
+            if place is None:
+                return self._send(200, {"generationtime_ms": 0.5})   # sonuç yoksa "results" hiç gelmez
+            return self._send(200, {"results": [dict(place, id=1, admin1=place["name"])], "generationtime_ms": 0.5})
+        if path == "/meteo/v1/forecast":   # Open-Meteo forecast taklidi
+            from urllib.parse import parse_qs, urlparse
+            qs = parse_qs(urlparse(self.path).query)
+            for key in ("latitude", "longitude", "current", "daily", "timezone", "forecast_days"):
+                if key not in qs:
+                    return self._send(400, {"error": True, "reason": f"Parameter '{key}' is missing"})
+            return self._send(200, FORECAST)
+        if path.startswith("/gh/repos/") and path.endswith("/releases/latest"):   # GitHub taklidi
+            if not self.headers.get("User-Agent") or "github" not in self.headers.get("Accept", ""):
+                return self._send(403, {"message": "Request forbidden by administrative rules."})
+            repo = path[len("/gh/repos/"):-len("/releases/latest")]
+            if repo not in RELEASES:
+                return self._send(404, {"message": "Not Found"})
+            return self._send(200, RELEASES[repo])
+        if path == "/gh/download/" + SETUP_NAME:   # sürüm dosyası (GitHub yönlendirmesi gibi önce 302)
+            self.send_response(302)
+            self.send_header("Location", "/gh/assets/" + SETUP_NAME)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path == "/gh/assets/" + SETUP_NAME:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(SETUP_BYTES)))
+            self.end_headers()
+            self.wfile.write(SETUP_BYTES)
+            return
+        if path == "/cal/test.ics":   # özel iCal adresi taklidi
+            return self._send_text(200, TEST_ICS, "text/calendar; charset=utf-8")
+        if path.startswith("/cal/"):
+            return self._send_text(404, "Not Found", "text/html; charset=utf-8")
         if path == "/v1/models":
             if self.headers.get("x-api-key") not in (None, VALID_KEY):
                 return self._send(401, {"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}})

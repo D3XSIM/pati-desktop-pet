@@ -57,6 +57,10 @@ Arka planda çalışır (görev çubuğunu kirletmez), ekranın köşesinde yür
 
 ## Kurulum
 
+**Windows (önerilen):** [Releases](../../releases) sayfasından `Pati-vX.Y.Z-windows-setup.exe` dosyasını indir ve çalıştır. Yönetici izni istemez; Pati Başlat menüsüne eklenir ve yeni sürüm çıkınca kendini günceller (Sağ tık → Güncelle).
+
+**Zip ile (kurulumsuz):**
+
 1. [Releases](../../releases) sayfasından işletim sistemine uygun zip'i indir.
 2. Zip'i bir klasöre çıkar.
 3. `Pati.exe` dosyasını çalıştır (Linux: `Pati.x86_64`, macOS: `Pati.app`).
@@ -157,4 +161,6 @@ Kod [MIT](LICENSE). Yerleşik karakterler (`packs/`) CC0: dilediğin gibi kullan
 - Add your own characters: a pixel-art sprite sheet + `pet.json`, or a 3D voxel model ([format](docs/pet-pack-format.md)).
 - Built with Godot 4 and GDScript. MIT licensed.
 
-The UI is in Turkish for now. The pet answers in the language you write to it. Translations are welcome!
+**Install:** on Windows, download `Pati-vX.Y.Z-windows-setup.exe` from [Releases](../../releases) (no admin rights needed; it adds a Start menu shortcut and updates itself via right-click → Update). Zips for Windows, Linux and macOS are there too.
+
+The UI is available in Turkish and English (Settings → General → Language). The pet answers in the language you write to it. More translations are welcome!

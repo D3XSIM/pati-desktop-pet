@@ -13,9 +13,10 @@ extends RefCounted
 ## Pati kapalıyken kaçırılan bir görev, son 12 saat içindeyse açılışta bir kez çalıştırılır.
 
 const PATH := "user://tasks.json"
-const ACTIONS := ["remind", "check_email", "draft_email", "ask"]
+const ACTIONS := ["remind", "check_email", "draft_email", "ask", "weather", "calendar"]
 const ACTION_NAMES := {"remind": "Hatırlat", "check_email": "E-postaları kontrol et",
-	"draft_email": "E-posta taslağı hazırla", "ask": "Yapay zekâya sor"}
+	"draft_email": "E-posta taslağı hazırla", "ask": "Yapay zekâya sor", "weather": "Hava durumunu söyle",
+	"calendar": "Takvimimi söyle"}
 const KINDS := ["daily", "weekdays", "weekly", "interval"]
 const KIND_NAMES := {"daily": "Her gün", "weekdays": "Hafta içi her gün", "weekly": "Haftanın seçili günleri",
 	"interval": "Belirli aralıklarla"}
@@ -83,21 +84,21 @@ static func describe_schedule(schedule: Dictionary) -> String:
 	var t := str(schedule.get("time", ""))
 	match kind:
 		"daily":
-			return "Her gün " + t
+			return Lang.t("Her gün %s") % t
 		"weekdays":
-			return "Hafta içi " + t
+			return Lang.t("Hafta içi %s") % t
 		"weekly":
 			var names: Array[String] = []
 			var days: Array = schedule.get("days", [])
 			for d in 7:
 				if d in days or float(d) in days:
-					names.append(DAY_SHORT[d])
+					names.append(Lang.t(DAY_SHORT[d]))
 			return "%s %s" % [", ".join(names), t]
 		"interval":
 			var m := int(schedule.get("every_minutes", 60))
 			if m % 60 == 0:
-				return "Her saat başı" if m == 60 else "Her %d saatte bir" % (m / 60)
-			return "Her %d dakikada bir" % m
+				return Lang.t("Her saat başı") if m == 60 else Lang.t("Her %d saatte bir") % (m / 60)
+			return Lang.t("Her %d dakikada bir") % m
 	return "?"
 
 
@@ -107,13 +108,17 @@ static func describe(task: Dictionary) -> String:
 	if what.is_empty():
 		match str(task.action):
 			"remind":
-				what = "Hatırlat: " + str(p.get("message", ""))
+				what = Lang.t("Hatırlat: %s") % str(p.get("message", ""))
 			"check_email":
-				what = "E-postaları kontrol et"
+				what = Lang.t("E-postaları kontrol et")
 			"draft_email":
-				what = "E-posta taslağı: " + str(p.get("subject", p.get("to", "")))
+				what = Lang.t("E-posta taslağı: %s") % str(p.get("subject", p.get("to", "")))
 			"ask":
-				what = "Sor: " + str(p.get("prompt", ""))
+				what = Lang.t("Sor: %s") % str(p.get("prompt", ""))
+			"weather":
+				what = Lang.t("Hava durumu") + (" (%s)" % p.city if not str(p.get("city", "")).is_empty() else "")
+			"calendar":
+				what = Lang.t("Takvim")
 	return "%s — %s" % [describe_schedule(task.get("schedule", {})), what]
 
 
@@ -122,21 +127,21 @@ static func describe(task: Dictionary) -> String:
 ## Görev ekler. Dönüş: {ok, task} ya da {ok: false, error}
 func add(action: String, params: Dictionary, schedule: Dictionary, title := "", at := -1) -> Dictionary:
 	if not action in ACTIONS:
-		return {"ok": false, "error": "Bilinmeyen görev türü: " + action}
+		return {"ok": false, "error": Lang.t("Bilinmeyen görev türü: ") + action}
 	if not str(schedule.get("kind", "")) in KINDS:
-		return {"ok": false, "error": "Tekrar türü anlaşılamadı (her gün, hafta içi, haftalık ya da aralıklı)."}
+		return {"ok": false, "error": Lang.t("Tekrar türü anlaşılamadı (her gün, hafta içi, haftalık ya da aralıklı).")}
 	if action == "remind" and str(params.get("message", "")).strip_edges().is_empty():
-		return {"ok": false, "error": "Neyi hatırlatayım?"}
+		return {"ok": false, "error": Lang.t("Neyi hatırlatayım?")}
 	if action == "ask" and str(params.get("prompt", "")).strip_edges().is_empty():
-		return {"ok": false, "error": "Yapay zekâya ne sorayım?"}
+		return {"ok": false, "error": Lang.t("Yapay zekâya ne sorayım?")}
 	if str(schedule.kind) == "weekly" and (schedule.get("days", []) as Array).is_empty():
-		return {"ok": false, "error": "Haftanın hangi günleri?"}
+		return {"ok": false, "error": Lang.t("Haftanın hangi günleri?")}
 	if items.size() >= MAX_TASKS:
-		return {"ok": false, "error": "Çok fazla görev var, önce birini sil."}
+		return {"ok": false, "error": Lang.t("Çok fazla görev var, önce birini sil.")}
 	var t := now() if at < 0 else at
 	var next := next_run_after(schedule, t)
 	if next < 0:
-		return {"ok": false, "error": "Saati anlayamadım (ör. 09:00)."}
+		return {"ok": false, "error": Lang.t("Saati anlayamadım (ör. 09:00).")}
 	var task := {"id": _next_id, "title": title.strip_edges().left(80), "action": action, "params": params,
 		"schedule": schedule, "enabled": true, "last_run": 0, "next_run": next}
 	_next_id += 1

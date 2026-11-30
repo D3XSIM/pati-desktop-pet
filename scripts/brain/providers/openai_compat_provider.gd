@@ -123,7 +123,7 @@ static func looks_wrong_endpoint(res: Dictionary, expected_key: String) -> bool:
 func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dictionary:
 	var base := str(opts.get("base_url", ""))
 	if base.is_empty():
-		return fail("Sunucu adresi boş. Ayarlardan adres gir.")
+		return fail(Lang.t("Sunucu adresi boş. Ayarlardan adres gir."))
 	var structured := bool(opts.get("structured", false))
 	var timeout := float(opts.get("timeout", 30))
 	var res := {}
@@ -143,7 +143,7 @@ func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dic
 	if typeof(data) == TYPE_DICTIONARY and data.has("error"):
 		return fail(error_from_response(res), int(res.get("code", 0)))
 	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("choices")) != TYPE_ARRAY or data.choices.is_empty():
-		return fail("Sunucudan beklenmeyen cevap geldi. Adresin sonunda /v1 olduğundan emin ol.", int(res.get("code", 0)))
+		return fail(Lang.t("Sunucudan beklenmeyen cevap geldi. Adresin sonunda /v1 olduğundan emin ol."), int(res.get("code", 0)))
 	var message: Variant = data.choices[0].get("message", {})
 	if typeof(message) != TYPE_DICTIONARY:
 		message = {}
@@ -160,14 +160,14 @@ func chat(brain: Node, system: String, messages: Array, opts: Dictionary) -> Dic
 		out["assistant_message"] = {"role": "assistant", "content": text, "tool_calls": raw_calls}
 		return out
 	if text.strip_edges().is_empty():
-		return fail("Model boş cevap verdi. Max token değerini artırmayı dene.")
+		return fail(Lang.t("Model boş cevap verdi. Max token değerini artırmayı dene."))
 	return success(text)
 
 
 func list_models(brain: Node, opts: Dictionary) -> Dictionary:
 	var base := str(opts.get("base_url", ""))
 	if base.is_empty():
-		return {"ok": false, "models": [], "error": "Sunucu adresi boş."}
+		return {"ok": false, "models": [], "error": Lang.t("Sunucu adresi boş.")}
 	var res := {}
 	for candidate in base_candidates(base):
 		res = await brain.request_json(
