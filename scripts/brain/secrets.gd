@@ -45,6 +45,12 @@ static func set_api_key(preset_id: String, key: String, path := PATH) -> bool:
 			cfg.erase_section_key("keys", preset_id)
 	else:
 		cfg.set_value("keys", preset_id, key)
+	# Hiç anahtar kalmadıysa dosyayı tamamen sil (boş dosyayı şifrelemeye gerek yok;
+	# Godot'nun Linux sürümü boş veriyi şifrelerken motor içi hata da basıyor).
+	if not cfg.has_section("keys") or cfg.get_section_keys("keys").is_empty():
+		if FileAccess.file_exists(path):
+			return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
+		return true
 	return cfg.save_encrypted_pass(path, _password()) == OK
 
 

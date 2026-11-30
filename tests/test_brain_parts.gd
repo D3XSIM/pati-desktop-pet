@@ -45,6 +45,7 @@ func test_secret_roundtrip_is_encrypted() -> void:
 	assert_false(key in raw, "anahtar dosyada düz metin olmamalı")
 	assert_true(Secrets.set_api_key("openai", "", path))
 	assert_eq(Secrets.get_api_key("openai", path), "")
+	assert_false(FileAccess.file_exists(path), "son anahtar silinince dosya da silinmeli")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
