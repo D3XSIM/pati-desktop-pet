@@ -1,24 +1,28 @@
-# Pati 1.1.1 🐾
+# Pati 1.2.0 🐾
 
-Kuki artık top oynuyor, şapka takıyor, seviye atlıyor ve arkadaşını çağırabiliyor. Windows'ta da tek tıkla kuruluyor ve kendini güncelliyor.
+Kuki yeni bir koşuyla geldi: proje sahibinin çizdiği 8 karelik, bereli koşu. Top oynuyor, şapka takıyor, seviye atlıyor; Windows'ta tek tıkla kuruluyor ve kendini güncelliyor.
 
 ## İndir ve çalıştır
 
 | Sistem | Dosya | Çalıştır |
 |---|---|---|
-| **Windows (önerilen)** | `Pati-v1.1.1-windows-setup.exe` | Çalıştır, kur. Yönetici izni istemez, Başlat menüsüne eklenir |
-| Windows (kurulumsuz) | `Pati-v1.1.1-windows.zip` | Zip'i çıkar, `Pati.exe` |
-| Linux | `Pati-v1.1.1-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
-| macOS | `Pati-v1.1.1-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
+| **Windows (önerilen)** | `Pati-v1.2.0-windows-setup.exe` | Çalıştır, kur. Yönetici izni istemez, Başlat menüsüne eklenir |
+| Windows (kurulumsuz) | `Pati-v1.2.0-windows.zip` | Zip'i çıkar, `Pati.exe` |
+| Linux | `Pati-v1.2.0-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
+| macOS | `Pati-v1.2.0-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
 
 > Windows SmartScreen "tanınmayan uygulama" diyebilir: **Ek bilgi → Yine de çalıştır**. Uygulama imzasız olduğu için böyle; kaynak kodu bu depoda.
 
-v1.0.0 kullanıyorsan anıların, ayarların ve görevlerin aynen kalır; kurulum programını çalıştırman ya da yeni zip'i açman yeter.
+Eski bir sürüm kullanıyorsan anıların, ayarların ve görevlerin aynen kalır; kurulum programını çalıştırman ya da yeni zip'i açman yeter.
+
+## 1.2.0'da yeni
+
+- **Yeni koşma animasyonu**: Kuki artık 8 karelik, bereli bir koşuyla koşuyor; sıçrarken havalanıyor. Gardıroptan bir aksesuar seçtiysen koşarken kendi beresi görünür, durunca aksesuarı geri gelir.
+- 1.1 sürümünü kurulum programıyla kurduysan Kuki sana haber verir: **Sağ tık → Güncelle**.
 
 ## 1.1.1'de düzeltilen
 
 - Windows'ta `Pati.exe` artık kendi simgesini ve adını taşıyor (Başlat menüsünde Godot logosu yerine Kuki görünür).
-- 1.1.0'ı kurulum programıyla kurduysan Kuki sana haber verir: **Sağ tık → Güncelle**.
 
 ## 1.1 ile gelenler
 

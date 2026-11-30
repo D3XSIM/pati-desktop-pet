@@ -2,6 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır ve sürümler [SemVer](https://semver.org/lang/tr/) kullanır.
 
+## [1.2.0] - 2026-11-30
+
+### Değişti
+
+- **Kuki'nin yeni koşma animasyonu**: proje sahibinin çizdiği 8 karelik, bereli koşu (`art/kuki/kosu_1-8.png`). Kareler çizimdeki yerleriyle hizalanır; sıçrarken havalanır. Bu animasyonda Kuki kendi beresini taktığı için gardıroptaki aksesuar koşarken gizlenir, durunca geri gelir (pet.json'da animasyona `"hat": true`).
+- `tools/pixel_art_import.py` kırpma bilgisini de verebiliyor (animasyon karelerini hizalamak için).
+
 ## [1.1.1] - 2026-11-30
 
 ### Düzeltildi

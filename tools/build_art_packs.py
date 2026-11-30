@@ -259,7 +259,8 @@ def build(pack_dir):
         "format": 1, "type": "sprite", "id": cfg["id"], "name": cfg["name"], "species": cfg["species"],
         "author": cfg.get("author", ""), "license": cfg.get("license", ""), "sprite_sheet": "sprites.png",
         "frame_size": cfg["frame_size"], "anchor": cfg["anchor"], "walk_speed": cfg.get("walk_speed", 40),
-        "animations": {name: {"row": i, "frames": len(a["frames"]), "fps": a["fps"], "loop": a["loop"]}
+        "animations": {name: {"row": i, "frames": len(a["frames"]), "fps": a["fps"], "loop": a["loop"],
+                              **({"hat": True} if a.get("hat") else {})}
                        for i, (name, a) in enumerate(anims)},
         "personality": cfg["personality"], "phrases": cfg["phrases"],
     }
