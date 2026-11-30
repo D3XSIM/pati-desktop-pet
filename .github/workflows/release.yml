@@ -118,6 +118,7 @@ jobs:
           if ($shown -ne $env:VER) { throw "Programlar listesindeki sürüm yanlış: $shown" }
           # "Bilgisayar açılınca başlat" kaydı kaldırınca silinmeli
           $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          if (-not (Test-Path $run)) { New-Item -Path $run | Out-Null }   # temiz makinede anahtar olmayabilir
           New-ItemProperty -Path $run -Name PatiDesktopPet -Value "`"$dir\Pati.exe`"" -Force | Out-Null
           Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
           for ($i = 0; $i -lt 30 -and (Test-Path "$dir\Pati.exe"); $i++) { Start-Sleep 1 }
