@@ -37,20 +37,20 @@
 			"fps": 3,
 			"loop": true,
 			"frames": [
-				{ "pose": "utangac", "fx": "rain", "fx_frame": 0 },
-				{ "pose": "utangac", "breath": true, "fx": "rain", "fx_frame": 1 },
-				{ "pose": "utangac", "fx": "rain", "fx_frame": 2 },
-				{ "pose": "utangac", "breath": true, "fx": "rain", "fx_frame": 3 }
+				{ "pose": "oturuyor", "fx": "rain", "fx_frame": 0 },
+				{ "pose": "oturuyor", "breath": true, "fx": "rain", "fx_frame": 1 },
+				{ "pose": "oturuyor", "fx": "rain", "fx_frame": 2 },
+				{ "pose": "oturuyor", "breath": true, "fx": "rain", "fx_frame": 3 }
 			]
 		},
 		"love": {
 			"fps": 4,
 			"loop": true,
 			"frames": [
-				{ "pose": "utangac", "fx": "hearts", "fx_frame": 0 },
-				{ "pose": "utangac", "fx": "hearts", "fx_frame": 1 },
-				{ "pose": "utangac", "breath": true, "fx": "hearts", "fx_frame": 2 },
-				{ "pose": "utangac", "fx": "hearts", "fx_frame": 3 }
+				{ "pose": "oturuyor", "fx": "hearts", "fx_frame": 0 },
+				{ "pose": "oturuyor", "fx": "hearts", "fx_frame": 1 },
+				{ "pose": "oturuyor", "breath": true, "fx": "hearts", "fx_frame": 2 },
+				{ "pose": "oturuyor", "fx": "hearts", "fx_frame": 3 }
 			]
 		},
 		"surprised": {
@@ -82,8 +82,8 @@
 			"fps": 2,
 			"loop": true,
 			"frames": [
-				{ "pose": "utangac" },
-				{ "pose": "utangac", "breath": true }
+				{ "pose": "oturuyor" },
+				{ "pose": "oturuyor", "breath": true }
 			]
 		},
 		"walk": {
@@ -137,8 +137,8 @@
 			"fps": 2,
 			"loop": true,
 			"frames": [
-				{ "pose": "utangac" },
-				{ "pose": "utangac", "breath": true }
+				{ "pose": "oturuyor" },
+				{ "pose": "oturuyor", "breath": true }
 			]
 		},
 		"sleep": {

@@ -2,6 +2,22 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır ve sürümler [SemVer](https://semver.org/lang/tr/) kullanır.
 
+## [Yayınlanmadı]
+
+### Eklendi
+
+- **Ajan: Kuki bilgisayarda iş yapıyor.** "Spotify'ı aç", "YouTube'da lofi müzik aç", "İndirilenler'deki fatura dosyasını bul ve aç", "Masaüstümü düzenle" (dosyaları türüne göre alt klasörlere taşır; önce izin ister, hiçbir şey silmez, "geri al" denebilir), "Alışveriş listesi diye bir not yaz: süt, ekmek", "Alışveriş notuma yumurta ekle", "Notlarımda ne var?", "Fotosentezi araştır ve Fotosentez adlı nota yaz". Notlar `Belgeler\Pati Notları` klasörüne yazılır.
+  - **Çok adımlı görevler**: "… nota yaz. Sonra 30 dakika sonra bana hatırlat" gibi istekler adım adım yapılır; bulut modelleri araçları sırayla kendisi çağırır (en fazla 6 tur).
+  - **Yerel küçük modellerde de çalışır**: Gemma 3 gibi araç çağıramayan modellerde Pati isteği kendisi anlar ve yapar; model yapmadığı bir işi "yaptım" derse dürüst bir cevapla değiştirilir.
+  - **Ekrana bakıp yardım**: "Ekranıma bak, bu hatayı nasıl çözerim?" dersen ekrandaki yazıları okuyup yardım eder (görebilen bir model gerekir; görüntü yalnızca sen isteyince alınır).
+  - **Güvenlik**: yalnızca kullanıcı klasörlerine (Masaüstü, Belgeler, İndirilenler, Resimler, Müzik, Videolar) dokunur; program ve betik dosyalarını açmaz; program yalnızca Başlat menüsünden açılır; yerel ağdaki adresleri okumaz. Dosya taşıma ve notun üzerine yazma için izin penceresi çıkar. Ayarlar → Yapay zekâ → "Bilgisayarda iş yapabilsin" ile kapatılabilir.
+- **Kar yağışı**: 1 Aralık–15 Ocak arasında ekranda hafif kar yağar. Sağ tık → "Kar yağsın" ile açılıp kapanır.
+- **Yılbaşı**: 31 Aralık'ta Kuki gece yarısı birlikte geri saymayı teklif eder; 23:59:50'den itibaren 10'dan geriye sayar, gece yarısı havai fişeklerle "Mutlu yıllar!" der ve dans eder. Gece yarısını kaçırırsan 1 Ocak'ta ilk açılışta kutlar.
+
+### Değişti
+
+- Kuki'nin yana bakan utangaç oturuş pozu kaldırıldı: fareye bakarken, otururken, üzgünken ve sevgi gösterirken normal oturuş pozu kullanılıyor.
+
 ## [1.3.0] - 2026-12-01
 
 ### Değişti
