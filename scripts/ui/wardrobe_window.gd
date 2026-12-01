@@ -40,7 +40,7 @@ func _init() -> void:
 	_grid.columns = 3
 	root.add_child(_grid)
 	_seasonal = CheckBox.new()
-	_seasonal.text = "Kışın kendiliğinden bere taksın (aksesuar seçili değilse)"
+	_seasonal.text = "Kışın kendiliğinden giyinsin: Aralık'ta Noel kıyafeti, sonra bere (aksesuar seçili değilse)"
 	_seasonal.toggled.connect(func(on: bool) -> void:
 		Settings.set_value("general", "seasonal_outfit", on)
 		accessory_chosen.emit(str(Settings.g("accessory"))))

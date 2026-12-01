@@ -1068,8 +1068,11 @@ func apply_outfit() -> void:
 	if not id.is_empty() and not SaveManager.progress.is_unlocked(id):
 		id = ""
 	if id.is_empty() and bool(Settings.g("seasonal_outfit")):
-		var month := int(Time.get_date_dict_from_system().month)
-		if month in [12, 1, 2]:
+		# Kendiliğinden giyinme: 1 Aralık-15 Ocak Noel kıyafeti, sonra Şubat sonuna kadar bere
+		var d := Season.now()
+		if Season.is_winter(d):
+			id = "noel"
+		elif int(d.month) in [1, 2]:
 			id = "bere"
 	pet.set_accessory(id)
 

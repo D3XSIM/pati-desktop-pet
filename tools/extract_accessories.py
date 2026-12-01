@@ -60,6 +60,18 @@ def not_fur(c):
     return not is_outline(c) and not fur(c)
 
 
+def noel_hat(c):
+    """Noel şapkası: kırmızı kumaş, beyaz kenar ve ponpon (kürk, kulak içi ve kulak gölgesi hariç)."""
+    r, g, b = c[:3]
+    ear_shadow = 130 <= r <= 175 and g <= 125 and 50 <= b <= 155 and r - g < 120 and not (r > 160 and g < 30)
+    return not_fur(c) and not ear_shadow
+
+
+def light(c):
+    r, g, b = c[:3]
+    return r >= 200 and g >= 170 and b >= 150 and not fur(c)
+
+
 ACCESSORIES = {
     "tac": ("06-tacli-shiba.png", [
         (colors((252, 210, 36), (228, 138, 0), (240, 168, 6), (252, 234, 186), (252, 120, 144)), (20, 0, 43, 15)),
@@ -67,6 +79,9 @@ ACCESSORIES = {
     "bere": ("08-kosan-shiba.png", [(not_fur, (35, 0, 61, 25))]),
     "parti": ("05-parti-sapkali-shiba.png", [(not_fur, (17, 0, 34, 20))]),
     "fiyonk": ("04-fiyonklu-shiba.png", [(colors((252, 138, 168), (222, 66, 120), (246, 168, 174)), (3, 9, 25, 34))]),
+    # Noel kıyafeti: çizimi olmayan pozlarda (okuma, dans, şaşırma…) yalnızca şapka takılır.
+    # Bu çizim 8'lik değil daha iri ızgarada: Kuki'nin pozlarıyla aynı boya gelmesi için adım 10.5.
+    "noel": ("12-noel-shiba.png", [(noel_hat, (3, 0, 57, 20)), (light, (15, 20, 28, 27))], 10.5),
     "cicek": ("03-papatyali-shiba.png", [
         (colors((252, 246, 234), (252, 198, 54), (234, 198, 216), (252, 228, 198)), (65, 29, 79, 41)),
     ]),
@@ -77,6 +92,8 @@ OUTLINE = (54, 6, 42)
 OVERRIDES = {
     "bere": {"dx": 0.0, "sink": 12},
     "cicek": {"dx": 13.0, "sink": 7},
+    # Noel şapkasının sol kenarı başın yanından aşağı iner; ölçüm onu alt kenar sayıyor.
+    "noel": {"dx": 0.0, "sink": 15},
 }
 
 
@@ -84,8 +101,8 @@ def is_outline(c) -> bool:
     return c is not None and sum(c[:3]) < 200
 
 
-def native(name: str):
-    px, _ = convert(os.path.join(SRC, name), PERIOD, verbose=False)
+def native(name: str, period: float = PERIOD):
+    px, _ = convert(os.path.join(SRC, name), period, verbose=False)
     return len(px[0]), len(px), px
 
 
@@ -169,8 +186,9 @@ def head_top(px):
 def build():
     results = {}
     meta = {}
-    for name, (src, parts) in ACCESSORIES.items():
-        w, h, px = native(src)
+    for name, spec in ACCESSORIES.items():
+        src, parts = spec[0], spec[1]
+        w, h, px = native(src, spec[2] if len(spec) > 2 else PERIOD)
         sel = select(px, parts)
         xs = [x for x, _ in sel]
         ys = [y for _, y in sel]

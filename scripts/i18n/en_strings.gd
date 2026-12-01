@@ -720,4 +720,7 @@ const EN := {
 	"%s hakkında bir şey bulamadım.": "I couldn't find anything about %s.",
 	"Kaynak": "Source",
 	"%s hakkında araştırdım ve \"%s\" notuna yazdım.": "I researched %s and wrote it to the \"%s\" note.",
+	# --- Noel kıyafeti
+	"Noel kıyafeti": "Christmas outfit",
+	"Kışın kendiliğinden giyinsin: Aralık'ta Noel kıyafeti, sonra bere (aksesuar seçili değilse)": "Dress up for winter automatically: Christmas outfit in December, then a beanie (if no accessory is chosen)",
 }
