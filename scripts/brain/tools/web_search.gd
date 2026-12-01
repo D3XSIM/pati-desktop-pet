@@ -24,6 +24,8 @@ const MAX_RESULTS := 3
 const MAX_SNIPPET := 380
 const USER_AGENT := "PatiDesktopPet/0.4 (open-source desktop pet; Godot)"
 const TIMEOUT := 12.0
+## Wikipedia API adresi (%s yerine dil kodu gelir). Testlerde sahte sunucuya çevrilir.
+static var WIKI_URL := "https://%s.wikipedia.org/w/api.php"
 
 ## Kullanıcı açıkça "internette ara" dediyse: modeli beklemeden aranır.
 const EXPLICIT_PATTERN := "(?i)(internette|webde|web'de|google'?da|google'?la|ara[sş]t[ıi]r|\\bara\\b(?!\\s+s[ıi]ra)|aray[ıi]p|search for|look up)"
@@ -44,7 +46,7 @@ static func clean_query(text: String) -> String:
 	var q := " " + text.strip_edges() + " "
 	q = RegEx.create_from_string("(\\p{L})['’]\\p{L}+").sub(q, "$1", true)      # Mars'ın → Mars
 	var drop := RegEx.create_from_string(
-		"(?i)\\s([iİ]nternette|webde|web'de|google'?da|google'?la|ara[sş]t[ıi]r\\p{L}*|ara|aray[ıi]p|bul|bana|benim i[çc]in|l[üu]tfen|hakk[ıi]nda|bilgi|ver|s[öo]yle|kuki|nane|pati|nedir|kimdir|ne demek|nerede|nereden|ne zaman|nas[ıi]l|ka[çc]|var m[ıi]|var|m[ıi]|mu|m[üu]|ne|search for|look up|please|what is|who is)(?=[\\s,.!?])")
+		"(?i)\\s([iİ]nternette|webde|web'de|google'?da|google'?la|ara[sş]t[ıi]r\\p{L}*|ara|aray[ıi]p|bul|bana|benim i[çc]in|l[üu]tfen|hakk[ıi]nda|bilgi|ver|s[öo]yle|kuki|nane|pati|nedir|kimdir|ne demek|nerede|nereden|ne zaman|nas[ıi]l|ka[çc]|var m[ıi]|var|m[ıi]|mu|m[üu]|ne|olacak|olacakt[ıi]r|oldu|olur|olan|olmu[şs]|yap[ıi]lacak|yap[ıi]ld[ıi]|yap[ıi]l[ıi]r|da|de|ta|te|i[çc]in|ile|acaba|peki|hangi|neresi|nereye|anlat|a[çc][ıi]kla|s[öo]yler misin|bulur musun|bakar m[ıi]s[ıi]n|search for|look up|please|what is|who is)(?=[\\s,.!?])")
 	for i in 3:
 		q = drop.sub(q, " ", true)
 	q = RegEx.create_from_string("[?!.,]+").sub(q, " ", true)
@@ -68,16 +70,74 @@ static func search(brain: Node, query: String) -> Dictionary:
 		return {"ok": false, "error": Lang.t("Arama sorgusu boş.")}
 	match backend():
 		"wikipedia":
-			var first := "en" if Lang.is_en() else "tr"
-			var r := await wikipedia(brain, q, first)
-			if r.ok and (r.sonuclar as Array).is_empty():
-				r = await wikipedia(brain, q, "tr" if first == "en" else "en")   # bu dilde sayfa yoksa ötekine bak
-			return r
+			return await wikipedia_smart(brain, q)
 		"brave":
 			return await brave(brain, q)
 		"searxng":
 			return await searxng(brain, q, str(Settings.ai("searxng_url")))
 	return {"ok": false, "error": Lang.t("İnternette arama kapalı.")}
+
+
+## Wikipedia'da sırayla dener: önce sorgunun tamamı, sonra sayısız hâli, sonra yalnızca ilk anahtar
+## kelime; her biri önce arayüz dilinde, sonra öteki dilde. Soruyla ilgisiz sonuçlar elenir
+## ("oscar töreni" → futbol listeleri gibi). İlgili sonuç bulunca durur.
+static func wikipedia_smart(brain: Node, q: String) -> Dictionary:
+	var langs := ["en", "tr"] if Lang.is_en() else ["tr", "en"]
+	for variant in query_variants(q):
+		for lang in langs:
+			var r := await wikipedia(brain, variant, lang)
+			if not r.ok:
+				return r
+			var keep := relevant(r.sonuclar, variant)
+			if not keep.is_empty():
+				r.sonuclar = keep
+				return r
+	return {"ok": true, "kaynak": "Wikipedia", "sonuclar": []}
+
+
+## "oscar odul toreni 2029" → ["oscar odul toreni 2029", "oscar odul toreni", "oscar"]
+static func query_variants(q: String) -> Array[String]:
+	var out: Array[String] = [q.strip_edges()]
+	var words: Array[String] = []
+	for w in q.split(" ", false):
+		if not w.is_valid_int() and w.length() >= 2:
+			words.append(w)
+	var no_numbers := " ".join(words)
+	if not no_numbers.is_empty() and not no_numbers in out:
+		out.append(no_numbers)
+	if words.size() > 1 and not words[0] in out:
+		out.append(words[0])
+	return out
+
+
+## Türkçe harfleri sadeleştirir (ö→o, ş→s…): "odul" ile "Ödülleri" eşleşsin.
+static func fold(s: String) -> String:
+	var t := s.replace("İ", "i").replace("I", "ı").to_lower()
+	for pair in [["ı", "i"], ["ö", "o"], ["ü", "u"], ["ş", "s"], ["ç", "c"], ["ğ", "g"], ["â", "a"], ["î", "i"], ["û", "u"]]:
+		t = t.replace(pair[0], pair[1])
+	return t
+
+
+## Sonuçlardan soruyla ilgili olanlar: sorgunun kelimelerinin (sayılar hariç) en az yarısı başlıkta
+## ya da özette geçmeli. Kelimelerin ilk 5 harfi yeter ("toreni" ↔ "töreninde", "oscars" ↔ "Oscar").
+static func relevant(items: Array, query: String) -> Array:
+	var words: Array[String] = []
+	for w in fold(query).split(" ", false):
+		if w.length() >= 3 and not w.is_valid_int():
+			words.append(w.left(5) if w.length() > 5 else w)
+	if words.is_empty():
+		return items
+	var need := maxi(1, int(ceil(words.size() / 2.0)))
+	var out: Array = []
+	for it: Dictionary in items:
+		var text := fold(str(it.get("baslik", "")) + " " + str(it.get("ozet", "")))
+		var hits := 0
+		for w in words:
+			if text.contains(w):
+				hits += 1
+		if hits >= need:
+			out.append(it)
+	return out
 
 
 static func wikipedia(brain: Node, q: String, lang: String) -> Dictionary:
@@ -99,8 +159,8 @@ static func wikipedia(brain: Node, q: String, lang: String) -> Dictionary:
 
 
 static func _wikipedia_query(brain: Node, lang: String, selector: String) -> Dictionary:
-	var url := "https://%s.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=extracts|info|pageprops&inprop=url&exintro=1&explaintext=1&exchars=%d&%s" % [
-		lang, MAX_SNIPPET, selector]
+	var url := (WIKI_URL % lang) + ("?action=query&format=json&formatversion=2&redirects=1&prop=extracts|info|pageprops&inprop=url&exintro=1&explaintext=1&exchars=%d&%s" % [
+		MAX_SNIPPET, selector])
 	var res: Dictionary = await brain.request_json(HTTPClient.METHOD_GET, url, _headers(), null, TIMEOUT)
 	if not res.ok:
 		return {"ok": false, "fail": _fail("Wikipedia", res)}
@@ -159,6 +219,15 @@ static func searxng(brain: Node, q: String, base: String) -> Dictionary:
 			break
 		out.append({"baslik": str(r.get("title", "")), "ozet": _short(str(r.get("content", ""))), "adres": str(r.get("url", ""))})
 	return {"ok": true, "kaynak": "SearXNG", "sonuclar": out}
+
+
+static func has_results(result: Dictionary) -> bool:
+	return result.get("ok", false) and not (result.get("sonuclar", []) as Array).is_empty()
+
+
+## Cevap emin olmadığını ya da bulamadığını söylüyor mu? ("bulamadım", "sanırım", "tahminim"…)
+static func is_hedged(reply: String) -> bool:
+	return RegEx.create_from_string("(?i)(bulamad|bulunamad|yokmu[şs]|emin de[ğg]il|san[ıi]r[ıi]m|galiba|tahmin|muhtemelen|bilmiyorum|bilemiyorum|not sure|couldn'?t find|i think|probably|maybe)").search(reply) != null  # i18n-skip
 
 
 ## Sonuçları modele verilecek kısa metne çevirir.

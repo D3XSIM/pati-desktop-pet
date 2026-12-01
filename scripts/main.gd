@@ -6,7 +6,7 @@ extends Node2D
 ## yalnızca Pati'nin (ve balonun) üstü tıklanabilir; ekranın geri kalanı alttaki
 ## programlara geçer. Windows'ta bu bölge aynı zamanda pencerenin görünen kısmıdır.
 
-enum MenuId { FEED, PET, PLAY, SLEEP, CHAT, STATUS, MODE, SETTINGS, HIDE, QUIT, HISTORY, TASKS, WARDROBE, FOCUS, COMPANION, CREATOR, UPDATE }
+enum MenuId { FEED, PET, PLAY, SLEEP, CHAT, STATUS, MODE, SETTINGS, HIDE, QUIT, HISTORY, TASKS, WARDROBE, FOCUS, COMPANION, CREATOR, UPDATE, SNOW }
 
 const STATS_TICK_SECONDS := 1.0
 
@@ -29,6 +29,7 @@ var _summary_check := 30.0
 var focus_label: Label
 var _day_check := 0.0
 var draft_win: EmailDraftWindow
+var confirm_win: AgentConfirmWindow
 var tasks_win: TasksWindow
 var _task_queue: Array[Dictionary] = []   # yapay zekâ meşgulken bekleyen görevler
 var _task_retry := 0.0
@@ -39,6 +40,10 @@ var settings_win: SettingsWindow
 var tray: StatusIndicator
 var pack: Dictionary
 var area := Rect2()
+var snow: SnowLayer
+var fireworks: FireworksLayer
+var _season_check := 3.0
+var _last_count := -1
 
 var _hidden := false
 var _last_region := PackedVector2Array([Vector2(-1, -1)])
@@ -60,6 +65,14 @@ func _ready() -> void:
 		return
 	Brain.set_pack(pack)
 
+	# Kar ve havai fişek karakterin arkasında çizilir
+	snow = SnowLayer.new()
+	add_child(snow)
+	snow.stop()
+	fireworks = FireworksLayer.new()
+	add_child(fireworks)
+	if _dev.has("clock"):   # --clock=2026-12-31T23:59:50: saati kaydır (yılbaşı geri sayımını denemek için)
+		Season.set_clock(str(_dev.clock))
 	pet = Pet.new()
 	add_child(pet)
 	pet.setup(pack, area)
@@ -96,6 +109,16 @@ func _ready() -> void:
 		pet.say(Lang.t("E-postanı gönderdim: %s") % to, 5.0)
 		pet.emote("happy", 2.0))
 	Brain.email_draft.connect(func(to: String, subject: String, body: String) -> void: draft_win.open(to, subject, body))
+	# Ajan bir şeyi değiştirmeden önce izin ister (dosya taşıma vb.)
+	confirm_win = AgentConfirmWindow.new()
+	add_child(confirm_win)
+	confirm_win.answered.connect(Brain.confirm_answer)
+	Brain.confirm_requested.connect(func(question: String, details: PackedStringArray) -> void:
+		if _hidden:
+			_set_hidden(false)
+		pet.say(Lang.t("Bunu yapmadan önce izin istiyorum, pencereye bakar mısın?"), 6.0)
+		pet.emote("think", 2.0)
+		confirm_win.ask(question, details))
 	tasks_win = TasksWindow.new()
 	add_child(tasks_win)
 	tasks_win.run_now.connect(_run_task)
@@ -155,6 +178,7 @@ func _ready() -> void:
 		get_tree().create_timer(float(_dev.sense)).timeout.connect(func() -> void: get_tree().quit(0))
 	get_window().mouse_exited.connect(func() -> void: pet.set_hover(false))
 	Settings.changed.connect(_on_setting_changed)
+	_update_snow()
 
 	_chatter_timer = randf_range(240.0, 480.0)
 	_last_mood = SaveManager.stats.mood()
@@ -216,8 +240,14 @@ func _handle_dev_args() -> void:
 		_start_focus(int(_dev.focus) if str(_dev.focus).is_valid_int() else 0)
 	if _dev.has("ball"):   # --ball: top oyununu başlat (görüntü almak için)
 		start_ball_game()
+	if _dev.has("snow"):   # --snow: kar yağdır (görüntü almak için)
+		snow.start(area, _fx_pixel())
+	if _dev.has("fireworks"):   # --fireworks: havai fişek (görüntü almak için)
+		fireworks.celebrate(_fireworks_area(), 20.0, _fx_pixel())
 	await get_tree().create_timer(float(_dev.get("wait", "1.5"))).timeout
 	var r := pet.get_rect().grow(8)
+	if _dev.has("snow") or _dev.has("fireworks") or _dev.has("clock"):
+		r = r.merge(_fireworks_area()).intersection(area)
 	if bubble.visible:
 		r = r.merge(bubble.get_bubble_rect().grow(8))
 	if chat_input.visible:
@@ -351,6 +381,17 @@ func _apply_dev_ai() -> void:
 		seeded.path = "user://selftest_memory.json"
 		Brain.memory = seeded
 	Brain.reminders = Reminders.new("user://selftest_reminders.json")
+	if _dev.has("sandbox"):
+		# --sandbox=klasör: ajan gerçek klasörlere dokunmaz, hiçbir şey açmaz; dosya taşıma izni verilir.
+		# Klasörde Masaüstü/ ve İndirilenler/ alt klasörleri kullanılır, notlar Notlar/'a yazılır.
+		var box := str(_dev.sandbox).replace("\\", "/").trim_suffix("/")
+		AgentTools.roots_override = {"Masaüstü": box + "/Masaüstü", "İndirilenler": box + "/İndirilenler"}  # i18n-skip
+		AgentTools.notes_dir_override = box + "/Notlar"
+		AgentTools.dry_open = true
+		Brain.auto_confirm = 1
+		Brain.tool_used.connect(func(_t: String, _s: String) -> void:
+			if not AgentTools.open_log.is_empty():
+				print("[ai] açılacaktı: ", AgentTools.open_log.back()))
 	Brain.tasks = TaskScheduler.new("user://selftest_tasks.json")
 	Brain.tool_used.connect(func(tool: String, summary: String) -> void: print("[ai] araç: %s → %s" % [tool, summary]))
 	Brain.email_draft.connect(func(to: String, subject: String, body: String) -> void:
@@ -428,6 +469,7 @@ func _process(delta: float) -> void:
 	_retry_queued_tasks(delta)
 	_update_ball(delta)
 	_update_focus(delta)
+	_update_season(delta)
 	_summary_check -= delta
 	if _summary_check <= 0.0:
 		_summary_check = 60.0
@@ -469,6 +511,8 @@ func _update_mouse_region() -> void:
 			rects.append(ball.get_rect().grow(6))
 		if focus_label.visible:
 			rects.append(focus_label.get_rect().grow(2))
+		rects.append_array(snow.rects())
+		rects.append_array(fireworks.rects())
 		if friend and friend.visible:
 			rects.append(friend.get_rect().grow(2))
 			if friend_bubble.visible:
@@ -499,6 +543,7 @@ func _build_menu() -> void:
 	menu.add_item("Nasılsın?", MenuId.STATUS)
 	menu.add_separator()
 	menu.add_check_item("Maskot modu (köşede dur)", MenuId.MODE)
+	menu.add_check_item("Kar yağsın", MenuId.SNOW)
 	menu.add_item("Ayarlar…", MenuId.SETTINGS)
 	menu.add_item("Gizle", MenuId.HIDE)
 	menu.add_item("Çıkış", MenuId.QUIT)
@@ -509,6 +554,7 @@ func _build_menu() -> void:
 func _show_menu(screen_pos: Vector2i) -> void:
 	menu.set_item_text(menu.get_item_index(MenuId.SLEEP), "Uyandır" if pet.sleeping else "Uyut")
 	menu.set_item_checked(menu.get_item_index(MenuId.MODE), pet.is_mascot_mode())
+	menu.set_item_checked(menu.get_item_index(MenuId.SNOW), snow.is_snowing())
 	menu.set_item_text(menu.get_item_index(MenuId.HIDE), "Göster" if _hidden else "Gizle")
 	menu.set_item_disabled(menu.get_item_index(MenuId.UPDATE), _update_url.is_empty() or _updating)
 	var update_text := "Pati güncel"
@@ -573,6 +619,9 @@ func _on_menu(id: int) -> void:
 		MenuId.STATUS:
 			pet.say(Lang.t("Açlık %d · Enerji %d · Mutluluk %d\nRuh hâlim: %s.") % [
 				roundi(stats.hunger), roundi(stats.energy), roundi(stats.happiness), Lang.t(stats.mood_tr())], 5.0)
+		MenuId.SNOW:
+			Settings.set_value("general", "snow", "off" if snow.is_snowing() else "on")
+			_update_snow()
 		MenuId.MODE:
 			Settings.set_value("general", "mode", "roam" if pet.is_mascot_mode() else "mascot")
 		MenuId.SETTINGS:
@@ -607,6 +656,7 @@ func _set_hidden(value: bool) -> void:
 	if value:
 		bubble.hide_bubble()
 		friend_bubble.hide_bubble()
+	_update_snow()
 
 
 func quit() -> void:
@@ -616,6 +666,71 @@ func quit() -> void:
 
 
 # ---------------------------------------------------------- Olaylar
+
+# ----------------------------------------------------------- Kış ve yılbaşı
+
+func _fx_pixel() -> int:
+	return maxi(1, int(_dev.get("scale", Settings.g("scale"))))
+
+
+## Havai fişeklerin patladığı alan: karakterin üstü ve iki yanı.
+func _fireworks_area() -> Rect2:
+	var pr := pet.get_rect()
+	var w := 300.0 * _fx_pixel()
+	var h := 170.0 * _fx_pixel()
+	var box := Rect2(pr.get_center().x - w / 2.0, pr.position.y - h, w, h + pr.size.y * 0.4)
+	return box.intersection(area)
+
+
+## Kar: ayara göre (otomatik = 1 Aralık-15 Ocak) yağar; Pati gizliyken durur.
+func _update_snow() -> void:
+	if snow == null:
+		return
+	var want := Season.snow_on(str(Settings.g("snow")), Season.now()) and not _hidden
+	if want and not snow.is_snowing():
+		snow.start(area, _fx_pixel())
+	elif not want and snow.is_snowing():
+		snow.stop()
+
+
+## Yılbaşı: 31 Aralık'ta haber verir, gece yarısından 10 saniye önce geri sayar,
+## 1 Ocak'ta (gece yarısı ya da o gün ilk açılışta) havai fişekle kutlar.
+func _update_season(delta: float) -> void:
+	_season_check -= delta
+	if _season_check > 0.0:
+		return
+	_season_check = 0.25
+	var d := Season.now()
+	var n := Season.countdown(d)
+	if n > 0:
+		if n != _last_count:
+			_last_count = n
+			if _hidden:
+				_set_hidden(false)
+			pet.say("%d…" % n if n > 1 else "1!", 1.3)
+			pet.emote("surprised" if n > 3 else "jump", 1.0)
+		return
+	if Season.is_new_year_day(d) and int(Settings.g("new_year_done")) != int(d.year):
+		_celebrate_new_year(int(d.year))
+	elif Season.is_new_years_eve(d) and str(Settings.g("nye_hint_day")) != "%d" % int(d.year):
+		Settings.set_value("general", "nye_hint_day", "%d" % int(d.year), not _dev.has("clock"))
+		_announce(Lang.t("Bu gece yılbaşı! Gece yarısı birlikte geri sayalım mı? Ben burada olacağım!"), "happy")
+	# Gün değişince (ör. 1 Aralık) kar kendiliğinden başlar ya da durur
+	if int(d.second) < 1:
+		_update_snow()
+
+
+func _celebrate_new_year(year: int) -> void:
+	Settings.set_value("general", "new_year_done", year, not _dev.has("clock"))   # denemeler gerçek ayarı bozmasın
+	_last_count = -1
+	if _hidden:
+		_set_hidden(false)
+	fireworks.celebrate(_fireworks_area(), 25.0, _fx_pixel())
+	var text := Lang.t("Mutlu yıllar! %d geldi, yeni yılın kutlu olsun!") % year
+	pet.say(text, 8.0)
+	pet.emote("dance", 10.0)
+	chat.add_system(text)
+
 
 func _greet() -> void:
 	if SaveManager.offline_seconds > 0.0 or Brain.memory.history.is_empty():
@@ -953,8 +1068,11 @@ func apply_outfit() -> void:
 	if not id.is_empty() and not SaveManager.progress.is_unlocked(id):
 		id = ""
 	if id.is_empty() and bool(Settings.g("seasonal_outfit")):
-		var month := int(Time.get_date_dict_from_system().month)
-		if month in [12, 1, 2]:
+		# Kendiliğinden giyinme: 1 Aralık-15 Ocak Noel kıyafeti, sonra Şubat sonuna kadar bere
+		var d := Season.now()
+		if Season.is_winter(d):
+			id = "noel"
+		elif int(d.month) in [1, 2]:
 			id = "bere"
 	pet.set_accessory(id)
 

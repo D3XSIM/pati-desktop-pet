@@ -9,7 +9,7 @@
 	"anchor": [48, 91],
 	"shadow": true,
 	"icon": true,
-	"_aciklama": "Pozlar bu klasördeki PNG'lerdir (gerçek piksel boyutunda). Her animasyon, pozlardan kare listesidir. Kare seçenekleri: dy (yukarı/aşağı kaydırma), dx (sağa/sola), breath (nefes: gövde 1 piksel çöker), fx (zzz | hearts | notes | dots | spark | rain | bang), headphones (kulaklık) ve fx_frame. Karedeki head: [x, y], pozda başın tepesidir; aksesuar oraya takılır (yoksa baş pozdan otomatik bulunur). Koşma kareleri (kosu_N.png, bereli) tools/remove_hat.py ile beresiz hâle (kosu_N_sapkasiz.png) getirilir. Değiştirince: python tools/build_art_packs.py",
+	"_aciklama": "Pozlar bu klasördeki PNG'lerdir (gerçek piksel boyutunda). Her animasyon, pozlardan kare listesidir. Kare seçenekleri: dy (yukarı/aşağı kaydırma), dx (sağa/sola), breath (nefes: gövde 1 piksel çöker), fx (zzz | hearts | notes | dots | spark | rain | bang), headphones (kulaklık) ve fx_frame. Karedeki head: [x, y], pozda başın tepesidir; aksesuar oraya takılır (yoksa baş pozdan otomatik bulunur). Koşma kareleri (kosu_N.png, bereli) tools/remove_hat.py ile beresiz hâle (kosu_N_sapkasiz.png) getirilir. noel_X animasyonları Noel kıyafeti giyilince X yerine oynar (çizimleri noel_*.png). Değiştirince: python tools/build_art_packs.py",
 	"animations": {
 		"read": {
 			"fps": 2,
@@ -37,20 +37,20 @@
 			"fps": 3,
 			"loop": true,
 			"frames": [
-				{ "pose": "utangac", "fx": "rain", "fx_frame": 0 },
-				{ "pose": "utangac", "breath": true, "fx": "rain", "fx_frame": 1 },
-				{ "pose": "utangac", "fx": "rain", "fx_frame": 2 },
-				{ "pose": "utangac", "breath": true, "fx": "rain", "fx_frame": 3 }
+				{ "pose": "oturuyor", "fx": "rain", "fx_frame": 0 },
+				{ "pose": "oturuyor", "breath": true, "fx": "rain", "fx_frame": 1 },
+				{ "pose": "oturuyor", "fx": "rain", "fx_frame": 2 },
+				{ "pose": "oturuyor", "breath": true, "fx": "rain", "fx_frame": 3 }
 			]
 		},
 		"love": {
 			"fps": 4,
 			"loop": true,
 			"frames": [
-				{ "pose": "utangac", "fx": "hearts", "fx_frame": 0 },
-				{ "pose": "utangac", "fx": "hearts", "fx_frame": 1 },
-				{ "pose": "utangac", "breath": true, "fx": "hearts", "fx_frame": 2 },
-				{ "pose": "utangac", "fx": "hearts", "fx_frame": 3 }
+				{ "pose": "oturuyor", "fx": "hearts", "fx_frame": 0 },
+				{ "pose": "oturuyor", "fx": "hearts", "fx_frame": 1 },
+				{ "pose": "oturuyor", "breath": true, "fx": "hearts", "fx_frame": 2 },
+				{ "pose": "oturuyor", "fx": "hearts", "fx_frame": 3 }
 			]
 		},
 		"surprised": {
@@ -82,8 +82,8 @@
 			"fps": 2,
 			"loop": true,
 			"frames": [
-				{ "pose": "utangac" },
-				{ "pose": "utangac", "breath": true }
+				{ "pose": "oturuyor" },
+				{ "pose": "oturuyor", "breath": true }
 			]
 		},
 		"walk": {
@@ -137,8 +137,8 @@
 			"fps": 2,
 			"loop": true,
 			"frames": [
-				{ "pose": "utangac" },
-				{ "pose": "utangac", "breath": true }
+				{ "pose": "oturuyor" },
+				{ "pose": "oturuyor", "breath": true }
 			]
 		},
 		"sleep": {
@@ -197,6 +197,116 @@
 				{ "pose": "seviniyor", "dy": -2, "fx": "spark", "fx_frame": 1 },
 				{ "pose": "seviniyor", "fx": "spark", "fx_frame": 2 },
 				{ "pose": "seviniyor", "dy": -2, "fx": "spark", "fx_frame": 1 }
+			]
+		},
+		"noel_idle": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_oturuyor" },
+				{ "pose": "noel_oturuyor", "breath": true }
+			]
+		},
+		"noel_talk": {
+			"fps": 6,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_oturuyor" },
+				{ "pose": "noel_oturuyor", "breath": true }
+			]
+		},
+		"noel_look": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_oturuyor" },
+				{ "pose": "noel_oturuyor", "breath": true }
+			]
+		},
+		"noel_sit": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_oturuyor" },
+				{ "pose": "noel_oturuyor", "breath": true }
+			]
+		},
+		"noel_blink": {
+			"fps": 3,
+			"loop": false,
+			"frames": [
+				{ "pose": "noel_oturuyor" }
+			]
+		},
+		"noel_love": {
+			"fps": 4,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_oturuyor", "fx": "hearts", "fx_frame": 0 },
+				{ "pose": "noel_oturuyor", "fx": "hearts", "fx_frame": 1 },
+				{ "pose": "noel_oturuyor", "breath": true, "fx": "hearts", "fx_frame": 2 },
+				{ "pose": "noel_oturuyor", "fx": "hearts", "fx_frame": 3 }
+			]
+		},
+		"noel_wave": {
+			"fps": 4,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_el_salliyor", "fx": "spark", "fx_frame": 0 },
+				{ "pose": "noel_el_salliyor", "fx": "spark", "fx_frame": 1 },
+				{ "pose": "noel_el_salliyor", "fx": "spark", "fx_frame": 2 },
+				{ "pose": "noel_el_salliyor", "fx": "spark", "fx_frame": 1 }
+			]
+		},
+		"noel_sleep": {
+			"fps": 2,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_uyuyor", "fx": "zzz", "fx_frame": 0, "breath": false },
+				{ "pose": "noel_uyuyor", "fx": "zzz", "fx_frame": 1, "breath": true },
+				{ "pose": "noel_uyuyor", "fx": "zzz", "fx_frame": 2, "breath": false },
+				{ "pose": "noel_uyuyor", "fx": "zzz", "fx_frame": 3, "breath": true }
+			]
+		},
+		"noel_sad": {
+			"fps": 3,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_dusunceli", "fx": "rain", "fx_frame": 0 },
+				{ "pose": "noel_dusunceli", "breath": true, "fx": "rain", "fx_frame": 1 },
+				{ "pose": "noel_dusunceli", "fx": "rain", "fx_frame": 2 },
+				{ "pose": "noel_dusunceli", "breath": true, "fx": "rain", "fx_frame": 3 }
+			]
+		},
+		"noel_think": {
+			"fps": 3,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_dusunceli", "fx": "dots", "fx_frame": 1 },
+				{ "pose": "noel_dusunceli", "fx": "dots", "fx_frame": 2 },
+				{ "pose": "noel_dusunceli", "fx": "dots", "fx_frame": 3 },
+				{ "pose": "noel_dusunceli", "fx": "dots", "fx_frame": 0 }
+			]
+		},
+		"noel_crouch": {
+			"fps": 4,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_oyun_daveti" }
+			]
+		},
+		"noel_walk": {
+			"fps": 10,
+			"loop": true,
+			"frames": [
+				{ "pose": "noel_kosu_1", "dx": 5, "dy": -9 },
+				{ "pose": "noel_kosu_2", "dx": 3, "dy": 0 },
+				{ "pose": "noel_kosu_3", "dx": 4, "dy": 0 },
+				{ "pose": "noel_kosu_4", "dx": 3, "dy": 0 },
+				{ "pose": "noel_kosu_5", "dx": 3, "dy": 0 },
+				{ "pose": "noel_kosu_6", "dx": 3, "dy": 0 },
+				{ "pose": "noel_kosu_7", "dx": 3, "dy": -6 },
+				{ "pose": "noel_kosu_8", "dx": 5, "dy": -9 }
 			]
 		}
 	},

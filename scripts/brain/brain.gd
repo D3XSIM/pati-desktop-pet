@@ -15,6 +15,10 @@ signal email_draft(to: String, subject: String, body: String)
 signal email_new(from: String, subject: String)
 signal task_due(task: Dictionary)
 signal calendar_soon(text: String)
+## Ajan bilgisayarda bir şeyi değiştirmeden önce kullanıcıya sorar (ör. dosya taşıma).
+## Arayüz pencereyi gösterir, cevabı confirm_answer() ile verir.
+signal confirm_requested(question: String, details: PackedStringArray)
+signal _confirm_done(ok: bool)
 
 const SPONTANEOUS_COOLDOWN_SECONDS := 15.0 * 60.0
 
@@ -26,6 +30,10 @@ var memory := PetMemory.new()
 var reminders := Reminders.new()
 var tasks := TaskScheduler.new()
 var pack: Dictionary = {}
+## Testler için: -1 = kullanıcıya sor, 0 = hep "hayır", 1 = hep "evet".
+var auto_confirm := -1
+const CONFIRM_TIMEOUT := 180.0
+var _confirm_waiting := false
 
 var _last_spontaneous := -INF
 var _orphan_threads: Array[Thread] = []
@@ -152,6 +160,18 @@ func ask(user_text: String, from_task := false) -> void:
 			reply_ready.emit(why, "surprised", 0)
 			return
 		_screen_image = capture_screen_jpeg()
+	# Ajan istekleri (program aç, not yaz, klasör düzenle…): yerel küçük modeller araç çağıramadığı
+	# için önce Pati kendisi dener; anlayamazsa model devreye girer. Bulut modelleri araçları kendisi çağırır.
+	if AgentTools.enabled() and AgentTools.is_agent_request(user_text) and _screen_image.is_empty() \
+			and (not is_enabled() or not is_cloud()):
+		busy = true
+		thinking_started.emit()
+		var done: String = await AgentTools.quick_agent(self, user_text)
+		busy = false
+		if not done.is_empty():
+			_remember(user_text, done, feel)
+			reply_ready.emit(done, "happy", 0)
+			return
 	# Model araç kullanamıyorsa (kapalı ya da terminal modu) basit istekleri Pati kendisi yapar:
 	# saat, "10 dakika sonra ... hatırlat", hesap.
 	if tools_enabled() and (not is_enabled() or not _provider().supports_tools()):
@@ -213,6 +233,27 @@ static func capture_screen_jpeg() -> String:
 		img.resize(MAX_IMAGE_WIDTH, h, Image.INTERPOLATE_BILINEAR)
 	img.convert(Image.FORMAT_RGB8)
 	return Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.72))
+
+
+## Kullanıcıya bir şeyi onaylatır (ajan dosya taşımadan önce vb.). Cevap gelmezse (3 dk) "hayır".
+func request_confirm(question: String, details: PackedStringArray) -> bool:
+	if auto_confirm >= 0:
+		return auto_confirm == 1
+	if _confirm_waiting:
+		return false
+	_confirm_waiting = true
+	var timer := get_tree().create_timer(CONFIRM_TIMEOUT)
+	timer.timeout.connect(func() -> void: if _confirm_waiting: confirm_answer(false))
+	confirm_requested.emit(question, details)
+	var ok: bool = await _confirm_done
+	return ok
+
+
+func confirm_answer(ok: bool) -> void:
+	if not _confirm_waiting:
+		return
+	_confirm_waiting = false
+	_confirm_done.emit(ok)
 
 
 ## Bekletici (ağ gibi) bir işi ayrı thread'de çalıştırır; Pati donmaz. Sonucu döndürür.
@@ -436,13 +477,14 @@ func _complete(user_text: String, feel := Emotion.make(Emotion.NEUTRAL, 0)) -> D
 		var look_opts := opts.duplicate()
 		look_opts["max_tokens"] = maxi(int(opts.get("max_tokens", 120)), 220)
 		look_opts["structured"] = false
+		var ask_look := DESCRIBE_SCREEN + "\nKullanıcının isteği: \"%s\". Bu istekle ilgili yazıları (hata mesajı, soru, başlık, kod) ekranda gördüğün gibi aynen yaz." % user_text  # i18n-skip
 		var described: Dictionary = await _provider().chat(self, "Ekran görüntülerini kısa ve doğru tarif edersin.",  # i18n-skip
-			[{"role": "user", "content": _provider().image_content(DESCRIBE_SCREEN, image)}], look_opts)
+			[{"role": "user", "content": _provider().image_content(ask_look, image)}], look_opts)
 		if not described.ok:
 			return await _after_reply(described, opts, user_text, feel, follow, true)
-		content += "\n\n(Kullanıcının ekranında şunlar var: %s)\nBuna sevimli bir dille, ne gördüğünü somut olarak söyleyerek 1-2 cümle yorum yap. Tarifte olmayanı uydurma." % str(described.text).strip_edges().left(700)  # i18n-skip
+		content += "\n\n(Kullanıcının ekranında şunlar var: %s)\nKullanıcının isteğine göre cevap ver: bir şey soruyorsa ya da bir hatayı çözmek istiyorsa ekrandakine bakarak somut olarak yardım et (gerekirse araçları kullan); yalnızca bakmanı istiyorsa ne gördüğünü 1-2 cümleyle sevimli bir dille söyle. Tarifte olmayanı uydurma. Ekrana tıklayamazsın." % str(described.text).strip_edges().left(1200)  # i18n-skip
 		messages.append({"role": "user", "content": content})
-		var seen: Dictionary = await _provider().chat(self, system, messages, opts)
+		var seen: Dictionary = await _chat_with_tools(system, messages, opts, user_text)
 		return await _after_reply(seen, opts, user_text, feel, follow, false)
 	messages.append({"role": "user", "content": content})
 	var res := await _chat_with_tools(system, messages, opts, user_text)
@@ -466,6 +508,9 @@ func _after_reply(res: Dictionary, opts: Dictionary, user_text: String, feel: Di
 	if found.get("ok", false) and not WebSearch.reply_uses(found, parsed.reply, WebSearch.clean_query(user_text)):
 		parsed.reply = _search_reply(found)
 		parsed.action = "happy"
+	if found.get("ok", false) and not WebSearch.has_results(found) and not WebSearch.is_hedged(parsed.reply):
+		parsed.reply = (Lang.t("İnternette bununla ilgili bir şey bulamadım.") + " " + Lang.t("Tahminim:") + " " + parsed.reply).strip_edges() \
+			if not parsed.reply.is_empty() else Lang.t("İnternette bununla ilgili bir şey bulamadım.")
 	# Model araç gerektiren bir isteği aracı çağırmadan cevapladıysa (küçük modeller saati ya da
 	# hesabı uydurabiliyor) Pati işi kendisi yapar; modelin cevabı yanlışsa onunkini söyler.
 	var task_done := ""
@@ -473,6 +518,12 @@ func _after_reply(res: Dictionary, opts: Dictionary, user_text: String, feel: Di
 		task_done = _task_fallback(user_text)
 		if not task_done.is_empty():
 			parsed.reply = task_done
+	if task_done.is_empty() and bool(res.get("tools_offered", false)) and not bool(res.get("tools_used", false)):
+		var opened: String = await AgentTools.quick_agent(self, user_text)
+		if not opened.is_empty():
+			parsed.reply = opened
+			parsed.action = "happy"
+			task_done = opened
 	if task_done.is_empty() and bool(res.get("tools_offered", false)) and not bool(res.get("tools_used", false)):
 		var q := PetTools.quick(self, user_text)
 		if not str(q.text).is_empty() and not PetTools.reply_has(parsed.reply, str(q.key)):
@@ -484,6 +535,11 @@ func _after_reply(res: Dictionary, opts: Dictionary, user_text: String, feel: Di
 				net = await _email_fallback(user_text)
 			if not net.is_empty():
 				parsed.reply = net
+	# Model bir ajan işini araç kullanmadan "yaptım/yapıyorum" dediyse (küçük modeller uyduruyor) dürüst ol.
+	if task_done.is_empty() and not bool(res.get("tools_used", false)) and AgentTools.enabled() \
+			and AgentTools.is_agent_request(user_text) and AgentTools.claims_action(parsed.reply):
+		parsed.reply = Lang.t("Bunu yapamadım, biraz daha açık söyler misin? Ör: \"Spotify'ı aç\", \"Masaüstümü düzenle\", \"Alışveriş notuma süt ekle\".")
+		parsed.action = "think"
 	# Hatırlama sorusunda model hafızayı kullanmadıysa notlardan cevap ver.
 	if PetMemory.is_recall(user_text) and not memory.mentions_memory(parsed.reply, user_text):
 		var recalled := memory.recall_answer(user_text)
@@ -504,6 +560,9 @@ func _after_reply(res: Dictionary, opts: Dictionary, user_text: String, feel: Di
 	return parsed
 
 
+const AGENT_HINT := "Araçlarla kullanıcının bilgisayarında gerçekten iş yapabilirsin: program ve site açmak, dosya bulup açmak, not yazmak, klasör düzenlemek, web sayfası okumak. Kullanıcı bir iş isteyince ilgili aracı çağır. İş birkaç adımlıysa araçları sırayla kullan (ör. web_search, sonra read_web_page, sonra write_note, sonra set_reminder). Araç sonucunda yazmayan bir şeyi yaptım deme; izin verilmediyse bunu söyle."  # i18n-skip
+
+
 ## Modelle konuşur; model araç çağırırsa aracı çalıştırıp sonucu geri verir (en fazla
 ## PetTools.MAX_ROUNDS tur). Yerel modellerde araçlar yalnızca mesaj gerektiriyorsa sunulur ve
 ## araç turunda JSON şeması kapatılır (şema açıkken küçük modeller hiç araç çağırmıyor);
@@ -520,8 +579,11 @@ func _chat_with_tools(system: String, messages: Array, opts: Dictionary, user_te
 		found = await WebSearch.search(self, WebSearch.clean_query(user_text))
 		tool_used.emit("web_search", WebSearch.summary(found))
 		var last: Dictionary = messages.back()
-		last["content"] = "%s\n\nSoru: %s\nYukarıdaki internet bilgisini kullanarak bu soruya 1-2 cümleyle, kendi sözlerinle cevap ver. Bilgide olmayanı uydurma." % [  # i18n-skip
-			WebSearch.as_context(found, 1 if not is_cloud() else WebSearch.MAX_RESULTS), user_text]
+		if WebSearch.has_results(found):
+			last["content"] = "%s\n\nSoru: %s\nYukarıdaki internet bilgisini kullanarak bu soruya 1-2 cümleyle, kendi sözlerinle cevap ver. Bilgide olmayanı uydurma." % [  # i18n-skip
+				WebSearch.as_context(found, 1 if not is_cloud() else WebSearch.MAX_RESULTS), user_text]
+		else:
+			last["content"] = "(İnternette bu soruyla ilgili bir şey bulunamadı.)\nSoru: %s\nKesin bilgin yoksa bulamadığını söyle. Bir tahminde bulunacaksan bunun tahmin olduğunu açıkça belirt; uydurma bilgiyi kesinmiş gibi söyleme." % user_text  # i18n-skip
 		searched = true
 	var native_search: bool = WebSearch.backend() == "claude" and preset().kind == "anthropic" and tools_enabled()
 	var offer := tools_enabled() and provider.supports_tools() and (is_cloud() or PetTools.needs_tools(user_text))
@@ -533,18 +595,22 @@ func _chat_with_tools(system: String, messages: Array, opts: Dictionary, user_te
 	var structured := bool(opts.get("structured", false))
 	var round_opts := opts.duplicate()
 	round_opts["tools"] = PetTools.definitions(not searched, "" if is_cloud() else user_text)
+	var agent := PetTools.has_agent_tools(round_opts.tools)
+	var max_rounds := PetTools.AGENT_ROUNDS if agent else PetTools.MAX_ROUNDS
+	if agent:
+		system += "\n" + AGENT_HINT
 	round_opts["web_search_native"] = native_search
 	if not is_cloud():
 		round_opts["structured"] = false
 	var summaries: Array[String] = []
 	var used := false
 	var res := {}
-	for round in PetTools.MAX_ROUNDS + 1:
+	for round in max_rounds + 1:
 		res = await provider.chat(self, system, messages, round_opts)
 		var calls: Array = res.get("tool_calls", [])
 		if not res.ok or calls.is_empty():
 			break
-		if round == PetTools.MAX_ROUNDS:
+		if round == max_rounds:
 			break   # model durmadan araç çağırıyor: elimizdekiyle yetin
 		messages.append(res.assistant_message)
 		used = true

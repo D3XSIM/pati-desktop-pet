@@ -1,19 +1,27 @@
-# Pati 1.3.0 🐾
+# Pati 1.4.0 🐾
 
-Kuki koşarken de gardırobundaki aksesuarı takıyor: taç, bere, fiyonk, çiçek ya da parti şapkası. Top oynuyor, şapka takıyor, seviye atlıyor; Windows'ta tek tıkla kuruluyor ve kendini güncelliyor.
+Kış geldi: ekranda kar yağıyor, Kuki ve Nane Noel kıyafeti giyiyor, yılbaşı gecesi birlikte geri sayıyorsunuz. Kuki artık bilgisayarında iş de yapıyor. Top oynuyor, şapka takıyor, seviye atlıyor; Windows'ta tek tıkla kuruluyor ve kendini güncelliyor.
 
 ## İndir ve çalıştır
 
 | Sistem | Dosya | Çalıştır |
 |---|---|---|
-| **Windows (önerilen)** | `Pati-v1.3.0-windows-setup.exe` | Çalıştır, kur. Yönetici izni istemez, Başlat menüsüne eklenir |
-| Windows (kurulumsuz) | `Pati-v1.3.0-windows.zip` | Zip'i çıkar, `Pati.exe` |
-| Linux | `Pati-v1.3.0-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
-| macOS | `Pati-v1.3.0-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
+| **Windows (önerilen)** | `Pati-v1.4.0-windows-setup.exe` | Çalıştır, kur. Yönetici izni istemez, Başlat menüsüne eklenir |
+| Windows (kurulumsuz) | `Pati-v1.4.0-windows.zip` | Zip'i çıkar, `Pati.exe` |
+| Linux | `Pati-v1.4.0-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
+| macOS | `Pati-v1.4.0-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
 
 > Windows SmartScreen "tanınmayan uygulama" diyebilir: **Ek bilgi → Yine de çalıştır**. Uygulama imzasız olduğu için böyle; kaynak kodu bu depoda.
 
 Eski bir sürüm kullanıyorsan anıların, ayarların ve görevlerin aynen kalır; kurulum programını çalıştırman ya da yeni zip'i açman yeter.
+
+## 1.4.0'da yeni
+
+- **Kuki bilgisayarda iş yapıyor**: "Spotify'ı aç", "YouTube'da lofi aç", "İndirilenler'deki faturayı bul ve aç", "Masaüstümü düzenle", "Alışveriş listesi diye bir not yaz: süt, ekmek", "Fotosentezi araştır ve nota yaz". Birkaç adımlı istekleri sırayla yapar. Dosya taşımadan önce izin ister, hiçbir şeyi silmez, program dosyalarını açmaz. Ayarlar → Yapay zekâ'dan kapatılabilir.
+- **Noel kıyafeti** (Kuki ve Nane): Dolap → Noel kıyafeti. Koşarken, otururken, el sallarken, uyurken Noel Baba şapkası ve atkıyla. Aralık'ta kendiliğinden giyilir.
+- **Kar yağışı**: Aralık'ta ekranda kar yağar; sağ tık → "Kar yağsın" ile açılıp kapanır.
+- **Yılbaşı**: 31 Aralık gecesi Kuki seninle 10'dan geri sayar, gece yarısı havai fişek atar.
+- **Daha akıllı arama**: Soruyla ilgisiz sonuçlar elenir, bulamazsa yeniden denenir; hiçbir şey bulunamazsa Kuki uydurmaz, "bulamadım" der.
 
 ## 1.3.0'da yeni
 

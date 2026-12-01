@@ -41,6 +41,7 @@ var _cal_url: LineEdit
 var _cal_notify: CheckBox
 var _break_min: SpinBox
 var _look: CheckBox
+var _agent: CheckBox
 var _web_opt: OptionButton
 var _searx: LineEdit
 var _searx_row: Control
@@ -238,6 +239,11 @@ func _build_ai() -> Control:
 	_look.tooltip_text = "Ekran görüntüsü yalnızca sen isteyince alınır ve seçili modele gönderilir. Bulut sağlayıcıda görüntü o şirketin sunucusuna gider. Görüntü anlayabilen bir model gerekir (ör. Qwen2.5-VL, Gemma 3, Claude)."
 	v.add_child(_look)
 
+	_agent = CheckBox.new()
+	_agent.text = "Bilgisayarda iş yapabilsin (program, site, dosya açma; not yazma; klasör düzenleme)"
+	_agent.tooltip_text = "Kuki istediğinde program ve site açar, dosya bulur, Belgeler → Pati Notları klasörüne not yazar. Dosya taşımak gibi bir şeyi değiştirmeden önce her seferinde izin ister. Hiçbir dosyayı silmez, program dosyalarını açmaz."
+	v.add_child(_agent)
+
 	_cloud_warn = UIHelpers.note("Uyarı: Bulut sağlayıcı seçtin. Sohbet mesajların bu sağlayıcının sunucusuna gönderilir ve kullanım ücreti API hesabına yansır.", Color(1.0, 0.75, 0.4))
 	v.add_child(_cloud_warn)
 
@@ -392,6 +398,7 @@ func _load_values() -> void:
 	_mail_notify.button_pressed = bool(Settings.get_value("email", "notify"))
 	_update_mail_placeholders()
 	_look.button_pressed = bool(Settings.ai("screen_look"))
+	_agent.button_pressed = bool(Settings.ai("agent"))
 	_web_opt.selected = maxi(0, WebSearch.BACKENDS.find(WebSearch.backend()))
 	_searx.text = str(Settings.ai("searxng_url"))
 	_brave_key.text = ""
@@ -479,6 +486,7 @@ func apply() -> void:
 		else:
 			_set_status("E-posta şifresi kaydedilemedi.", false)
 	Settings.set_value("ai", "screen_look", _look.button_pressed)
+	Settings.set_value("ai", "agent", _agent.button_pressed)
 	Settings.set_value("ai", "web_search", WebSearch.BACKENDS[_web_opt.selected])
 	Settings.set_value("ai", "searxng_url", _searx.text.strip_edges())
 	if not _brave_key.text.strip_edges().is_empty():

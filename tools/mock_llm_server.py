@@ -87,6 +87,13 @@ def last_user_text(messages: list) -> str:
 def wanted_tool(user_text: str):
     """Araç tanımları gönderildiyse, mesaja göre çağrılacak sahte araç."""
     t = user_text.lower()
+    # Ajan: iki adımlı görev ("... nota yaz ve ... hatırlat"): önce not, sonra hatırlatıcı (tool_step 1)
+    if "nota yaz" in t or "not al" in t:
+        return "write_note", {"title": "Sahte not", "content": "süt, ekmek, yumurta"}
+    if "spotify" in t:
+        return "open_app", {"name": "Spotify"}
+    if "düzenle" in t:
+        return "organize_folder", {"folder": "Masaüstü"}
     if t.startswith("her ") or " her " in t:
         return "create_task", {"action": "check_email", "repeat": "daily", "time": "09:30"}
     if "saat" in t:
@@ -179,6 +186,18 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(SETUP_BYTES)
             return
+        if path.startswith("/wiki/") and path.endswith("/w/api.php"):   # Wikipedia API taklidi
+            from urllib.parse import parse_qs, urlparse
+            lang = path.split("/")[2]
+            qs = parse_qs(urlparse(self.path).query)
+            pages = []
+            if lang == "tr" and qs.get("titles", [""])[0].lower() == "oscar":
+                pages = [{"index": 0, "title": "Akademi Ödülleri", "fullurl": "https://tr.wikipedia.org/wiki/Akademi_%C3%96d%C3%BClleri",
+                          "extract": "Akademi Ödülleri ya da bilinen adıyla Oscar Ödülleri, her yıl Los Angeles'ta düzenlenen bir ödül törenidir."}]
+            elif lang == "tr" and "2029" in qs.get("gsrsearch", [""])[0]:
+                pages = [{"index": 1, "title": "2020'ler", "fullurl": "https://tr.wikipedia.org/wiki/2020%27ler",
+                          "extract": "2020'ler, 1 Ocak 2020'de başlayıp 31 Aralık 2029'da sona erecek on yıldır."}]
+            return self._send(200, {"batchcomplete": True, "query": {"pages": pages}} if pages else {"batchcomplete": True})
         if path == "/cal/test.ics":   # özel iCal adresi taklidi
             return self._send_text(200, TEST_ICS, "text/calendar; charset=utf-8")
         if path.startswith("/cal/"):
@@ -197,6 +216,15 @@ class Handler(BaseHTTPRequestHandler):
             if auth and auth != f"Bearer {VALID_KEY}":
                 return self._send(401, {"error": {"message": "Incorrect API key provided"}})
             msgs = data.get("messages", [])
+            steps = sum(1 for m in msgs if m.get("role") == "tool")
+            user = last_user_text(msgs).lower()
+            if data.get("tools") and msgs and msgs[-1].get("role") == "tool" and steps == 1                     and ("nota yaz" in user or "not al" in user) and "hatırlat" in user:
+                return self._send(200, {"id": "chatcmpl-arac2", "object": "chat.completion", "choices": [{
+                    "index": 0, "finish_reason": "tool_calls",
+                    "message": {"role": "assistant", "content": None, "tool_calls": [{
+                        "id": "call_2", "type": "function",
+                        "function": {"name": "set_reminder", "arguments": json.dumps(
+                            {"message": "Alışverişe git", "minutes": 30}, ensure_ascii=False)}}]}}]})
             if data.get("tools") and msgs and msgs[-1].get("role") == "tool":
                 text = json.dumps({"reply": "Araç dedi ki: " + str(msgs[-1].get("content"))[:80], "action": "happy", "mood": 1},
                                   ensure_ascii=False)

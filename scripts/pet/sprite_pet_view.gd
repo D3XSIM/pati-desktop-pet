@@ -16,6 +16,10 @@ var _acc: Sprite2D
 var _acc_sink := 2
 var _acc_dx := 0.0
 var _heads := {}
+## Giyilen kıyafet (ör. "noel"): paketinde "noel_idle", "noel_walk" gibi çizimleri olan aksesuar.
+## O hareketlerde kıyafetli çizim oynar ve aksesuar üstten takılmaz; çizimi olmayan hareketlerde
+## normal poz oynar, aksesuarın kendisi (ör. Noel şapkası) üstten takılır.
+var outfit := ""
 ## Paketin verdiği baş noktaları (pet.json: animasyonda "heads": [[x, y] ya da null, ...]).
 ## Baş pozun ortasında olmayan karelerde (koşu gibi) aksesuar bu noktaya takılır.
 var _head_points := {}
@@ -60,11 +64,29 @@ func play(name: StringName) -> void:
 		return
 	if not has_anim(name):
 		name = &"idle"
-	if name == anim and _sprite.is_playing():
+	var real := _real_anim(name)
+	if name == anim and _sprite.is_playing() and _sprite.animation == real:
 		return
 	anim = name
-	_sprite.play(name)
+	_sprite.play(real)
 	_update_flip()
+
+
+## Kıyafet giyiliyse ve paketinde o hareketin kıyafetli çizimi varsa onun adı.
+func _real_anim(name: StringName) -> StringName:
+	if not outfit.is_empty():
+		var dressed := StringName("%s_%s" % [outfit, name])
+		if _sprite.sprite_frames.has_animation(dressed):
+			return dressed
+	return name
+
+
+func _replay() -> void:
+	if _sprite == null or anim == &"":
+		return
+	var current := anim
+	anim = &""
+	play(current)
 
 
 func has_anim(name: StringName) -> bool:
@@ -93,6 +115,10 @@ func _update_flip() -> void:
 
 
 func set_accessory(id: String) -> void:
+	var dressed := not id.is_empty() and _sprite != null and _sprite.sprite_frames.has_animation(id + "_idle")
+	if (dressed and id != outfit) or (not dressed and not outfit.is_empty()):
+		outfit = id if dressed else ""
+		_replay()
 	if id.is_empty() or not ResourceLoader.exists("res://assets/accessories/%s.png" % id):
 		if _acc:
 			_acc.queue_free()
@@ -113,9 +139,15 @@ func set_accessory(id: String) -> void:
 func _update_accessory() -> void:
 	if _acc == null or _sprite == null or _sprite.sprite_frames == null:
 		return
+	if not outfit.is_empty() and str(_sprite.animation).begins_with(outfit + "_"):
+		_acc.visible = false   # kıyafetli çizimde şapka zaten var
+		return
 	var key := "%s:%d" % [_sprite.animation, _sprite.frame]
 	if not _heads.has(key):
-		_heads[key] = _head_points.get(key, Vector3.ZERO) if _head_points.has(key) 			else head_of(_sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame))
+		if _head_points.has(key):
+			_heads[key] = _head_points[key]
+		else:
+			_heads[key] = head_of(_sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame))
 	var h: Vector3 = _heads[key]
 	_acc.visible = h.z > 0.0
 	if not _acc.visible:

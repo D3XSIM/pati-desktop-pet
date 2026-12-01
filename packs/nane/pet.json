@@ -29,7 +29,19 @@
 		"talk": { "row": 15, "frames": 2, "fps": 6, "loop": true },
 		"dance": { "row": 16, "frames": 4, "fps": 6, "loop": true },
 		"think": { "row": 17, "frames": 4, "fps": 3, "loop": true },
-		"wave": { "row": 18, "frames": 4, "fps": 4, "loop": true }
+		"wave": { "row": 18, "frames": 4, "fps": 4, "loop": true },
+		"noel_idle": { "row": 19, "frames": 2, "fps": 2, "loop": true },
+		"noel_talk": { "row": 20, "frames": 2, "fps": 6, "loop": true },
+		"noel_look": { "row": 21, "frames": 2, "fps": 2, "loop": true },
+		"noel_sit": { "row": 22, "frames": 2, "fps": 2, "loop": true },
+		"noel_blink": { "row": 23, "frames": 1, "fps": 3, "loop": false },
+		"noel_love": { "row": 24, "frames": 4, "fps": 4, "loop": true },
+		"noel_wave": { "row": 25, "frames": 4, "fps": 4, "loop": true },
+		"noel_sleep": { "row": 26, "frames": 4, "fps": 2, "loop": true },
+		"noel_sad": { "row": 27, "frames": 4, "fps": 3, "loop": true },
+		"noel_think": { "row": 28, "frames": 4, "fps": 3, "loop": true },
+		"noel_crouch": { "row": 29, "frames": 1, "fps": 4, "loop": true },
+		"noel_walk": { "row": 30, "frames": 8, "fps": 10, "loop": true }
 	},
 	"personality": "Nane adında, nane yeşili, minik ve meraklı bir bebek ejderhasın. Henüz ateş püskürtemiyorsun; denediğinde sadece hapşırıp kıvılcım çıkarıyorsun. Kanatların küçük ama uçmayı çok seviyorsun. Kısa, neşeli ve biraz övüngen konuşursun; arada 'rawr!' dersin. En sevdiğin yiyecek çilekli kurabiye.",
 	"phrases": {

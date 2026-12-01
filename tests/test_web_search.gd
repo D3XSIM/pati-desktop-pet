@@ -126,3 +126,45 @@ func test_reply_uses_search_result() -> void:
 	var r := {"ok": true, "sonuclar": [{"baslik": "Fotosentez", "ozet": "Fotosentez, bitkilerin güneş ışığını kullanarak karbondioksit ve sudan besin üretmesidir."}]}
 	assert_true(WebSearch.reply_uses(r, "Bitkiler güneş ışığıyla besin üretiyor, buna fotosentez denir.", "fotosentez"))
 	assert_false(WebSearch.reply_uses(r, "Fotosentez hakkında bir şey bilmiyorum.", "fotosentez"), "yalnızca sorguyu tekrar etmek yetmez")
+
+
+func test_query_cleaning_and_variants() -> void:
+	assert_eq(WebSearch.clean_query("oscar odul toreni nerede olacak 2029 da"), "oscar odul toreni 2029")
+	assert_eq(WebSearch.clean_query("Einstein ne zaman doğdu acaba?"), "Einstein doğdu")
+	assert_eq(WebSearch.query_variants("oscar odul toreni 2029"),
+		["oscar odul toreni 2029", "oscar odul toreni", "oscar"] as Array[String])
+	assert_eq(WebSearch.query_variants("fotosentez"), ["fotosentez"] as Array[String])
+	assert_eq(WebSearch.fold("Ödül TÖRENİ şık"), "odul toreni sik")
+
+
+func test_relevance_and_hedging() -> void:
+	var items := [
+		{"baslik": "La Liga yabancı futbolcuları listesi", "ozet": "İspanya liginde oynayan futbolcular."},
+		{"baslik": "Akademi Ödülleri", "ozet": "Oscar Ödülleri her yıl düzenlenen bir ödül törenidir."},
+	]
+	var keep := WebSearch.relevant(items, "oscar odul toreni")
+	assert_eq(keep.size(), 1, "alakasız sonuç elenir")
+	assert_eq(keep[0].baslik, "Akademi Ödülleri")
+	assert_eq(WebSearch.relevant(items, "2029").size(), 2, "yalnızca sayı varsa eleme yapılmaz")
+	assert_true(WebSearch.is_hedged("İnternette yokmuş, ama sanırım Hollywood'da."))
+	assert_true(WebSearch.is_hedged("Tahminim Los Angeles."))
+	assert_false(WebSearch.is_hedged("Oscarlar kesinlikle Hollywood'da olacak!"))
+	assert_false(WebSearch.has_results({"ok": true, "sonuclar": []}))
+	assert_true(WebSearch.has_results({"ok": true, "sonuclar": [{"baslik": "x"}]}))
+
+
+func test_wikipedia_retries_against_mock() -> void:
+	var up: Dictionary = await Brain.request_json(HTTPClient.METHOD_GET, "http://127.0.0.1:8765/v1/models", PackedStringArray(), null, 3.0)
+	if not up.ok:
+		print("    (sahte sunucu kapalı, Wikipedia yeniden deneme testi atlandı)")
+		assert_true(true)
+		return
+	var old := WebSearch.WIKI_URL
+	WebSearch.WIKI_URL = "http://127.0.0.1:8765/wiki/%s/w/api.php"
+	var r: Dictionary = await WebSearch.wikipedia_smart(Brain, "oscar odul toreni 2029")
+	assert_true(r.ok, str(r))
+	assert_eq((r.sonuclar as Array).size(), 1, str(r))
+	assert_eq(r.sonuclar[0].baslik, "Akademi Ödülleri", "alakasız 2020'ler elenip kısa sorguyla doğru sayfa bulunur")
+	var none: Dictionary = await WebSearch.wikipedia_smart(Brain, "olmayan bir şey 2031")
+	assert_true(none.ok and (none.sonuclar as Array).is_empty())
+	WebSearch.WIKI_URL = old

@@ -16,8 +16,8 @@ const COUNTERS := {"petted": "pets", "rubbed": "pets", "fed": "feeds", "chat": "
 ## Seviye n için gereken toplam XP (n = indeks + 1); sonrası her seviye +800
 const LEVELS := [0, 50, 150, 300, 500, 800, 1200, 1700, 2300, 3000]
 ## Aksesuar → açıldığı seviye
-const ACCESSORY_LEVELS := {"fiyonk": 1, "cicek": 2, "bere": 3, "parti": 4, "tac": 5}
-const ACCESSORY_NAMES := {"fiyonk": "Fiyonk", "cicek": "Çiçek", "bere": "Bere", "parti": "Parti şapkası", "tac": "Taç"}
+const ACCESSORY_LEVELS := {"noel": 1, "fiyonk": 1, "cicek": 2, "bere": 3, "parti": 4, "tac": 5}
+const ACCESSORY_NAMES := {"noel": "Noel kıyafeti", "fiyonk": "Fiyonk", "cicek": "Çiçek", "bere": "Bere", "parti": "Parti şapkası", "tac": "Taç"}
 
 ## Başarımlar: [kimlik, başlık, açıklama, sayaç, eşik]
 const ACHIEVEMENTS := [

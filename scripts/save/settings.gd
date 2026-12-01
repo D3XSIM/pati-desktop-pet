@@ -22,6 +22,9 @@ const DEFAULTS := {
 		"sense_screen": true,
 		"accessory": "",         # gardırop: takılı aksesuar ("" = yok)
 		"seasonal_outfit": true, # kışın kendiliğinden bere
+		"snow": "auto",         # kar: "auto" (1 Aralık-15 Ocak) | "on" | "off" (sağ tık → Kar yağsın)
+		"new_year_done": 0,      # yılbaşı kutlaması yapılan yıl
+		"nye_hint_day": "",      # 31 Aralık haberi verilen yıl
 		"daily_summary": true,   # akşam günün özetini söyle
 		"summary_time": "21:00",
 		"companion": "",
@@ -44,6 +47,7 @@ const DEFAULTS := {
 		"web_search": "wikipedia",   # web_search.gd: wikipedia | brave | searxng | claude | off
 		"searxng_url": "",
 		"screen_look": true,     # "ekranıma bak" deyince ekran görüntüsünü modele göster (yalnızca istenince)
+		"agent": true,           # ajan: program/site/dosya aç, not yaz, klasör düzenle (değiştiren adımlar onay ister)
 		"cloud_warning_ok": false,
 	},
 	"email": {

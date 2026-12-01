@@ -50,6 +50,8 @@ Arka planda çalışır (görev çubuğunu kirletmez), ekranın köşesinde yür
 - **Duyguları anlar, hatırlar**: Üzücü bir şey anlatınca o da üzülür (başında yağmur bulutu), sevinince sevinir. Eski konuşmaları ve senin anlattıklarını hatırlar.
 - **Eski sohbetler**: Tüm sohbetlerin gün gün saklanır; sohbet geçmişi penceresinde açıp arayabilir, aynı konudaki eski sohbetlere bağlantılardan geçebilirsin.
 - **E-posta**: "Yeni mailim var mı?" de, okunmamışları söylesin; "Ayşe'ye mail yaz" de, taslağı hazırlasın. Sen "Gönder"e basmadan hiçbir şey gitmez.
+- **Bilgisayarda iş yapar (ajan)**: "Spotify'ı aç", "YouTube'da lofi aç", "İndirilenler'deki faturayı bul ve aç", "Masaüstümü düzenle", "Alışveriş listesi diye bir not yaz: süt, ekmek", "Fotosentezi araştır ve nota yaz". Birkaç adımlı istekleri sırayla yapar. Dosya taşımadan önce izin ister, hiçbir şey silmez, program dosyalarını açmaz.
+- **Kış ve yılbaşı**: Aralık'ta ekranda kar yağar (sağ tık → Kar yağsın). Yılbaşı gecesi Kuki seninle geri sayar, gece yarısı havai fişek atar.
 - **Araçlar**: Saati söyler, hatırlatıcı kurar ("10 dakika sonra su içmeyi hatırlat"), hesap yapar, internette arar (Wikipedia; istersen Brave Search, kendi SearXNG sunucun ya da Claude'un kendi araması).
 - **Gizlilik**: Telemetri yok. Sohbet hafızası yalnızca senin bilgisayarında durur. API anahtarları şifreli dosyada saklanır. İnternette arama açıksa seçtiğin arama servisine yalnızca arama sorgusu gider, sohbetin gitmez. Ayarlardan kapatılabilir.
 - **Pati Paketleri**: Kendi karakterini ekle: piksel art sprite sayfası + `pet.json` (ya da 3D voxel model).

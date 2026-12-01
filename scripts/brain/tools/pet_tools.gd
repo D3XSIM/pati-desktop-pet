@@ -2,14 +2,17 @@ class_name PetTools
 extends RefCounted
 ## Yapay zekânın çağırabildiği araçlar (tool calling).
 ##
-## Güvenlik: araçlar Pati'nin kendi içinde çalışır. Dosya okuma/yazma ya da komut çalıştırma YOK.
-## Tek istisna web_search: açıksa yalnızca arama sorgusunu seçilen arama servisine gönderir
-## (WebSearch). Hesap makinesi yalnızca sayı ve işlem işaretlerini kabul eder.
+## Güvenlik: bu dosyadaki araçlar Pati'nin kendi içinde çalışır. web_search açıksa yalnızca arama
+## sorgusunu seçilen arama servisine gönderir (WebSearch). Hesap makinesi yalnızca sayı ve işlem
+## işaretlerini kabul eder. Bilgisayarda iş yapan ajan araçları (program/dosya açma, not yazma,
+## klasör düzenleme) agent_tools.gd'dedir; kendi güvenlik kuralları oradadır.
 ##
 ## Bilgisayarı yormamak için araçlar her mesajda değil, yalnızca mesaj bir araca ihtiyaç
 ## duyuyor gibi görünürse modele sunulur (needs_tools). Bulut modellerine her zaman sunulur.
 
 const MAX_ROUNDS := 3
+## Ajan araçları sunulduğunda çok adımlı görevler için daha fazla tur (araştır → özetle → nota yaz…).
+const AGENT_ROUNDS := 6
 
 ## Sağlayıcıdan bağımsız araç tanımları (JSON Schema). Sağlayıcılar kendi biçimine çevirir.
 const DEFINITIONS := [
@@ -178,7 +181,18 @@ static func definitions(include_web := true, text := "") -> Array:
 		out.append(CALENDAR_DEFINITION)
 	if task:
 		out.append_array([CREATE_TASK_DEFINITION, LIST_TASKS_DEFINITION, DELETE_TASK_DEFINITION])
+	if AgentTools.enabled() and (all_tools or AgentTools.is_agent_request(text)):
+		out.append_array(AgentTools.definitions())
 	return out
+
+
+## Sunulan araçlar arasında ajan araçları var mı?
+static func has_agent_tools(defs: Array) -> bool:
+	var agent := AgentTools.names()
+	for d: Dictionary in defs:
+		if str(d.name) in agent:
+			return true
+	return false
 
 
 static func is_weather_request(text: String) -> bool:
@@ -261,11 +275,18 @@ static func needs_tools(text: String) -> bool:
 		return true
 	if is_email_request(text) or TaskParser.is_task_request(text) or RegEx.create_from_string(TASK_WORDS).search(text) != null:
 		return true
+	if AgentTools.enabled() and AgentTools.is_agent_request(text):
+		return true
 	return WebSearch.local_enabled() and (WebSearch.is_explicit(text) or WebSearch.is_hint(text))
 
 
 ## execute()'un beklemeli (await) hâli: internette arama gibi ağ gerektiren araçlar için.
 static func execute_async(brain: Node, name: String, args: Dictionary) -> Dictionary:
+	if name in AgentTools.names():
+		if not AgentTools.enabled():
+			return {"content": "Bilgisayarda iş yapma özelliği kapalı.", "summary": ""}  # i18n-skip
+		var a: Dictionary = await AgentTools.execute(brain, name, args)
+		return a
 	if name == "web_search":
 		if not WebSearch.local_enabled():
 			return {"content": "İnternette arama kapalı.", "summary": ""}
