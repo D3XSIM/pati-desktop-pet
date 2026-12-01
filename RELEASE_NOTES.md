@@ -1,4 +1,4 @@
-# Pati 1.4.0 🐾
+# Pati 1.4.1 🐾
 
 Kış geldi: ekranda kar yağıyor, Kuki ve Nane Noel kıyafeti giyiyor, yılbaşı gecesi birlikte geri sayıyorsunuz. Kuki artık bilgisayarında iş de yapıyor. Top oynuyor, şapka takıyor, seviye atlıyor; Windows'ta tek tıkla kuruluyor ve kendini güncelliyor.
 
@@ -6,14 +6,19 @@ Kış geldi: ekranda kar yağıyor, Kuki ve Nane Noel kıyafeti giyiyor, yılba�
 
 | Sistem | Dosya | Çalıştır |
 |---|---|---|
-| **Windows (önerilen)** | `Pati-v1.4.0-windows-setup.exe` | Çalıştır, kur. Yönetici izni istemez, Başlat menüsüne eklenir |
-| Windows (kurulumsuz) | `Pati-v1.4.0-windows.zip` | Zip'i çıkar, `Pati.exe` |
-| Linux | `Pati-v1.4.0-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
-| macOS | `Pati-v1.4.0-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
+| **Windows (önerilen)** | `Pati-v1.4.1-windows-setup.exe` | Çalıştır, kur. Yönetici izni istemez, Başlat menüsüne eklenir |
+| Windows (kurulumsuz) | `Pati-v1.4.1-windows.zip` | Zip'i çıkar, `Pati.exe` |
+| Linux | `Pati-v1.4.1-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
+| macOS | `Pati-v1.4.1-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
 
 > Windows SmartScreen "tanınmayan uygulama" diyebilir: **Ek bilgi → Yine de çalıştır**. Uygulama imzasız olduğu için böyle; kaynak kodu bu depoda.
 
 Eski bir sürüm kullanıyorsan anıların, ayarların ve görevlerin aynen kalır; kurulum programını çalıştırman ya da yeni zip'i açman yeter.
+
+## 1.4.1'de düzeltilen
+
+- Hatırlatıcı kurarken Kuki artık alakasız cevap vermiyor.
+- Ajan: "geri al", "Google'da … ara", "… dosyasını aç" doğru çalışıyor; dosya araması çok daha hızlı; izin penceresi düzgün boyutta.
 
 ## 1.4.0'da yeni
 

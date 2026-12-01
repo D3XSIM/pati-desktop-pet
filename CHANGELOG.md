@@ -2,6 +2,16 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır ve sürümler [SemVer](https://semver.org/lang/tr/) kullanır.
 
+## [1.4.1] - 2026-12-01
+
+### Düzeltildi
+
+- "10 dakika sonra su içmeyi hatırlat" deyince hatırlatıcı kuruluyor ama Kuki alakasız bir "Hatırlıyorum! …" cevabı veriyordu ("hatırlat" hafıza sorusu sanılıyordu).
+- Ajan: tek başına "geri al" artık son klasör düzenlemesini geri alıyor (önceden model hiçbir şey yapmadan "geri alındı" diyebiliyordu).
+- Ajan: "Google'da hava durumu ara" Google'da arama açıyor (önceden Wikipedia'da "Google" aranıyordu); "chrome u aç" gibi eki ayrı yazılmış adlar anlaşılıyor; "İndirilenlerdeki ders notları dosyasını aç" klasörü değil dosyayı açıyor; program dosyası istenirse açılmadığı açıkça söyleniyor.
+- Ajan: dosya araması içinde proje bulunan klasörlerde 20-30 saniye sürüp Pati'yi donduruyordu; artık 0,1 saniyenin altında.
+- İzin penceresi ekran boyunca uzun açılıyordu; artık sabit ve küçük.
+
 ## [1.4.0] - 2026-12-01
 
 ### Eklendi

@@ -335,3 +335,35 @@ func test_quick_agent_without_model() -> void:
 	assert_eq(await AgentTools.quick_agent(Brain, "Kara delik nedir?"), "", "sohbet sorusu ajana gitmez")
 	Brain.auto_confirm = -1
 	_cleanup()
+
+
+func test_agent_phrasings() -> void:
+	var p := _setup()
+	_touch(str(p.down) + "/Ders Notları.pdf")
+	_touch(str(p.down) + "/oyun.exe")
+	Brain.auto_confirm = 1
+	assert_eq(AgentTools.site_search("Google'da hava durumu ara"), {"site": "google", "query": "hava durumu"})
+	assert_eq(AgentTools.site_search("youtube da kedi videoları arar mısın"), {"site": "youtube", "query": "kedi videoları"})
+	assert_true(AgentTools.site_search("Ankara'da ev ara").is_empty(), "bilinmeyen site")
+	assert_true(AgentTools.is_agent_request("google'da hava durumu ara"))
+	AgentTools.open_log.clear()
+	var r: String = await AgentTools.quick_agent(Brain, "google'da hava durumu ara")
+	assert_eq(AgentTools.open_log.back(), "https://www.google.com/search?q=hava%20durumu", r)
+	r = await AgentTools.quick_agent(Brain, "chrome u aç")
+	assert_eq(AgentTools.open_log.back(), "explorer.exe shell:AppsFolder\\Chrome", r)
+	r = await AgentTools.quick_agent(Brain, "indirilenlerdeki ders notları dosyasını aç")
+	assert_true(str(AgentTools.open_log.back()).ends_with("/Ders Notları.pdf"), "klasör değil dosya açılır: %s" % str(AgentTools.open_log.back()))
+	var before := AgentTools.open_log.size()
+	r = await AgentTools.quick_agent(Brain, "oyun.exe dosyasını aç")
+	assert_eq(AgentTools.open_log.size(), before, "program dosyası açılmaz")
+	assert_true("program dosyalarını açmıyorum" in r, r)
+	# Tek başına "geri al"
+	await AgentTools.quick_agent(Brain, "masaüstünü toparla")
+	assert_true(FileAccess.file_exists(str(p.desk) + "/Belgeler/odev.pdf"))
+	r = await AgentTools.quick_agent(Brain, "geri al")
+	assert_true("Geri aldım" in r, r)
+	assert_true(FileAccess.file_exists(str(p.desk) + "/odev.pdf"), "tek başına 'geri al' da geri alır")
+	assert_true(AgentTools.claims_action("Geri alındı!"))
+	assert_true(AgentTools.claims_action("Tüm dosyaları sildim."))
+	Brain.auto_confirm = -1
+	_cleanup()
