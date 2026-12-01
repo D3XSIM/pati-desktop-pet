@@ -63,6 +63,14 @@ benim-karakterim/
 
 `anchor`, karenin içinde ayakların yere bastığı noktadır (piksel).
 
+**İsteğe bağlı `heads`**: Gardıroptaki aksesuar (şapka, taç…) başın tepesine takılır. Baş normalde
+karenin piksellerinden otomatik bulunur; baş karenin ortasında değilse (ör. yandan koşu) animasyona her
+karenin baş tepesini (kare içinde, piksel) yazabilirsin. `null` olan karede baş yine otomatik bulunur:
+
+```json
+"walk": { "row": 1, "frames": 3, "fps": 10, "loop": true, "heads": [[59, 28], [60, 32], null] }
+```
+
 ### Animasyonlar
 
 **Zorunlu**: `idle`. Eksik animasyonların yerine `idle` oynatılır.

@@ -9,7 +9,7 @@
 	"anchor": [48, 91],
 	"shadow": true,
 	"icon": true,
-	"_aciklama": "Pozlar bu klasördeki PNG'lerdir (gerçek piksel boyutunda). Her animasyon, pozlardan kare listesidir. Kare seçenekleri: dy (yukarı/aşağı kaydırma), dx (sağa/sola), breath (nefes: gövde 1 piksel çöker), fx (zzz | hearts | notes | dots | spark | rain | bang), headphones (kulaklık) ve fx_frame. Animasyondaki hat: true, karakterin o animasyonda kendi şapkasıyla çizildiğini söyler (gardıroptaki aksesuar gizlenir). Değiştirince: python tools/build_art_packs.py",
+	"_aciklama": "Pozlar bu klasördeki PNG'lerdir (gerçek piksel boyutunda). Her animasyon, pozlardan kare listesidir. Kare seçenekleri: dy (yukarı/aşağı kaydırma), dx (sağa/sola), breath (nefes: gövde 1 piksel çöker), fx (zzz | hearts | notes | dots | spark | rain | bang), headphones (kulaklık) ve fx_frame. Karedeki head: [x, y], pozda başın tepesidir; aksesuar oraya takılır (yoksa baş pozdan otomatik bulunur). Koşma kareleri (kosu_N.png, bereli) tools/remove_hat.py ile beresiz hâle (kosu_N_sapkasiz.png) getirilir. Değiştirince: python tools/build_art_packs.py",
 	"animations": {
 		"read": {
 			"fps": 2,
@@ -89,16 +89,15 @@
 		"walk": {
 			"fps": 10,
 			"loop": true,
-			"hat": true,
 			"frames": [
-				{ "pose": "kosu_1", "dx": 3, "dy": -9 },
-				{ "pose": "kosu_2", "dx": 1, "dy": 0 },
-				{ "pose": "kosu_3", "dx": 2, "dy": 0 },
-				{ "pose": "kosu_4", "dx": 2, "dy": 0 },
-				{ "pose": "kosu_5", "dx": 1, "dy": 0 },
-				{ "pose": "kosu_6", "dx": 2, "dy": 0 },
-				{ "pose": "kosu_7", "dx": 1, "dy": -6 },
-				{ "pose": "kosu_8", "dx": 3, "dy": -9 }
+				{ "pose": "kosu_1_sapkasiz", "dx": 3, "dy": -9, "head": [46, 6] },
+				{ "pose": "kosu_2_sapkasiz", "dx": 1, "dy": 0, "head": [46, 5] },
+				{ "pose": "kosu_3_sapkasiz", "dx": 2, "dy": 0, "head": [46, 6] },
+				{ "pose": "kosu_4_sapkasiz", "dx": 2, "dy": 0, "head": [46, 6] },
+				{ "pose": "kosu_5_sapkasiz", "dx": 1, "dy": 0, "head": [46, 5] },
+				{ "pose": "kosu_6_sapkasiz", "dx": 2, "dy": 0, "head": [44, 5] },
+				{ "pose": "kosu_7_sapkasiz", "dx": 1, "dy": -6, "head": [46, 5] },
+				{ "pose": "kosu_8_sapkasiz", "dx": 3, "dy": -9, "head": [46, 6] }
 			]
 		},
 		"crouch": {
