@@ -240,6 +240,24 @@ def build_frame(cfg, poses, spec, outline):
     return f
 
 
+def head_points(cfg, poses, anim):
+    """Karelerin baş tepesi noktaları (kare koordinatında): aksesuar buraya takılır.
+    pack.json'da karenin "head": [x, y] değeri pozun içindeki yerdir; build_frame'deki yerleşimle çevrilir.
+    Değeri olmayan kare için null yazılır (oyun başı pozdan kendisi bulur)."""
+    ax, ay = cfg["anchor"]
+    out = []
+    for spec in anim["frames"]:
+        if "head" not in spec:
+            out.append(None)
+            continue
+        pose = poses[spec["pose"]]
+        w, h = len(pose[0]), len(pose)
+        left = ax - w // 2 + int(spec.get("dx", 0))
+        top = ay + 1 - h + int(spec.get("dy", 0))
+        out.append([left + int(spec["head"][0]), top + int(spec["head"][1])])
+    return out
+
+
 def build(pack_dir):
     cfg = json.load(open(os.path.join(pack_dir, "pack.json"), encoding="utf-8"))
     names = {fr["pose"] for a in cfg["animations"].values() for fr in a["frames"]}
@@ -260,7 +278,7 @@ def build(pack_dir):
         "author": cfg.get("author", ""), "license": cfg.get("license", ""), "sprite_sheet": "sprites.png",
         "frame_size": cfg["frame_size"], "anchor": cfg["anchor"], "walk_speed": cfg.get("walk_speed", 40),
         "animations": {name: {"row": i, "frames": len(a["frames"]), "fps": a["fps"], "loop": a["loop"],
-                              **({"hat": True} if a.get("hat") else {})}
+                              **({"heads": head_points(cfg, poses, a)} if any("head" in f for f in a["frames"]) else {})}
                        for i, (name, a) in enumerate(anims)},
         "personality": cfg["personality"], "phrases": cfg["phrases"],
     }
@@ -271,6 +289,9 @@ def build(pack_dir):
     text = json.dumps(pet, ensure_ascii=False, indent="\t")
     text = re.sub(r"\{\s+(\"row\"[^}]*?)\s+\}", lambda m: "{ " + re.sub(r",\s+", ", ", m.group(1)) + " }", text)
     text = re.sub(r"\[\s+((?:-?[\d.]+,\s+)*-?[\d.]+)\s+\]", lambda m: "[" + re.sub(r",\s+", ", ", m.group(1)) + "]", text)
+    # Baş noktaları listesi tek satır: "heads": [[59, 28], [60, 32], ...]
+    text = re.sub(r"\[\s+((?:\[[^\]]*\]|null)(?:,\s+(?:\[[^\]]*\]|null))*)\s+\]",
+                  lambda m: "[" + re.sub(r",\s+", ", ", m.group(1)) + "]", text)
     text = re.sub(r"\[\s+(\"[^\"]*\"(?:,\s+\"[^\"]*\")*)\s+\]",
                   lambda m: "[" + re.sub(r"\",\s+\"", "\", \"", m.group(1)) + "]", text)
 

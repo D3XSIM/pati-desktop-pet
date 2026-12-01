@@ -16,8 +16,9 @@ var _acc: Sprite2D
 var _acc_sink := 2
 var _acc_dx := 0.0
 var _heads := {}
-## Karakterin kendi şapkasıyla çizildiği animasyonlar (pet.json: "hat": true): aksesuar gizlenir.
-var _hat_anims: Array[StringName] = []
+## Paketin verdiği baş noktaları (pet.json: animasyonda "heads": [[x, y] ya da null, ...]).
+## Baş pozun ortasında olmayan karelerde (koşu gibi) aksesuar bu noktaya takılır.
+var _head_points := {}
 
 
 func setup(pack: Dictionary, scale: int, _pixel := 1, _outline := false) -> void:
@@ -32,13 +33,7 @@ func setup(pack: Dictionary, scale: int, _pixel := 1, _outline := false) -> void
 	_sprite.animation_changed.connect(_update_accessory)
 	add_child(_sprite)
 	_heads.clear()
-	_hat_anims.clear()
-	var anims: Variant = pack.get("animations", {})
-	if typeof(anims) == TYPE_DICTIONARY:
-		for anim_name: String in anims:
-			var spec: Variant = anims[anim_name]
-			if typeof(spec) == TYPE_DICTIONARY and bool(spec.get("hat", false)):
-				_hat_anims.append(StringName(anim_name))
+	_head_points = head_points(pack)
 	if _acc:
 		move_child(_acc, -1)
 	var fs: Array = pack.get("frame_size", [96, 96])
@@ -118,12 +113,9 @@ func set_accessory(id: String) -> void:
 func _update_accessory() -> void:
 	if _acc == null or _sprite == null or _sprite.sprite_frames == null:
 		return
-	if _sprite.animation in _hat_anims:
-		_acc.visible = false
-		return
 	var key := "%s:%d" % [_sprite.animation, _sprite.frame]
 	if not _heads.has(key):
-		_heads[key] = head_of(_sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame))
+		_heads[key] = _head_points.get(key, Vector3.ZERO) if _head_points.has(key) 			else head_of(_sprite.sprite_frames.get_frame_texture(_sprite.animation, _sprite.frame))
 	var h: Vector3 = _heads[key]
 	_acc.visible = h.z > 0.0
 	if not _acc.visible:
@@ -136,6 +128,24 @@ func _update_accessory() -> void:
 	_acc.flip_h = _sprite.flip_h
 	_acc.scale = Vector2.ONE * pixel_scale
 	_acc.position = (Vector2(roundf(x - ts.x / 2.0), h.y - ts.y + _acc_sink) - _anchor) * pixel_scale
+
+
+## pet.json'daki "heads" listelerini "animasyon:kare" -> Vector3(x, y, 1) sözlüğüne çevirir.
+static func head_points(pack: Dictionary) -> Dictionary:
+	var out := {}
+	var anims: Variant = pack.get("animations", {})
+	if typeof(anims) != TYPE_DICTIONARY:
+		return out
+	for anim_name: String in anims:
+		var spec: Variant = anims[anim_name]
+		if typeof(spec) != TYPE_DICTIONARY or typeof(spec.get("heads")) != TYPE_ARRAY:
+			continue
+		var list: Array = spec.heads
+		for i in list.size():
+			var p: Variant = list[i]
+			if typeof(p) == TYPE_ARRAY and (p as Array).size() >= 2:
+				out["%s:%d" % [anim_name, i]] = Vector3(float(p[0]), float(p[1]), 1.0)
+	return out
 
 
 static func accessory_meta() -> Dictionary:

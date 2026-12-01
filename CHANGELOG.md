@@ -2,6 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır ve sürümler [SemVer](https://semver.org/lang/tr/) kullanır.
 
+## [1.3.0] - 2026-12-01
+
+### Değişti
+
+- **Koşarken de aksesuar**: Kuki koşarken artık hep bere takmıyor; gardıroptan ne seçildiyse (taç, bere, fiyonk, çiçek, parti şapkası) koşarken de başında o duruyor, hiçbir şey seçilmediyse başı açık. Koşma karelerindeki bere `tools/remove_hat.py` ile silindi, başın üstü ve kulaklar tamamlandı (`art/kuki/kosu_N_sapkasiz.png`).
+- `pet.json` animasyonlarına isteğe bağlı `heads`: her karede başın tepesi; aksesuar oraya takılır (baş karenin ortasında olmayan koşu gibi animasyonlar için). Önceki `"hat": true` bayrağı kaldırıldı.
+
 ## [1.2.0] - 2026-12-01
 
 ### Değişti

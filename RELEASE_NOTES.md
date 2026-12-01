@@ -1,24 +1,28 @@
-# Pati 1.2.0 🐾
+# Pati 1.3.0 🐾
 
-Kuki yeni bir koşuyla geldi: proje sahibinin çizdiği 8 karelik, bereli koşu. Top oynuyor, şapka takıyor, seviye atlıyor; Windows'ta tek tıkla kuruluyor ve kendini güncelliyor.
+Kuki koşarken de gardırobundaki aksesuarı takıyor: taç, bere, fiyonk, çiçek ya da parti şapkası. Top oynuyor, şapka takıyor, seviye atlıyor; Windows'ta tek tıkla kuruluyor ve kendini güncelliyor.
 
 ## İndir ve çalıştır
 
 | Sistem | Dosya | Çalıştır |
 |---|---|---|
-| **Windows (önerilen)** | `Pati-v1.2.0-windows-setup.exe` | Çalıştır, kur. Yönetici izni istemez, Başlat menüsüne eklenir |
-| Windows (kurulumsuz) | `Pati-v1.2.0-windows.zip` | Zip'i çıkar, `Pati.exe` |
-| Linux | `Pati-v1.2.0-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
-| macOS | `Pati-v1.2.0-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
+| **Windows (önerilen)** | `Pati-v1.3.0-windows-setup.exe` | Çalıştır, kur. Yönetici izni istemez, Başlat menüsüne eklenir |
+| Windows (kurulumsuz) | `Pati-v1.3.0-windows.zip` | Zip'i çıkar, `Pati.exe` |
+| Linux | `Pati-v1.3.0-linux.zip` | Zip'i çıkar, `./Pati.x86_64` |
+| macOS | `Pati-v1.3.0-macos.zip` | `Pati.app` (imzasız: sağ tık → Aç) |
 
 > Windows SmartScreen "tanınmayan uygulama" diyebilir: **Ek bilgi → Yine de çalıştır**. Uygulama imzasız olduğu için böyle; kaynak kodu bu depoda.
 
 Eski bir sürüm kullanıyorsan anıların, ayarların ve görevlerin aynen kalır; kurulum programını çalıştırman ya da yeni zip'i açman yeter.
 
+## 1.3.0'da yeni
+
+- **Koşarken de aksesuar**: Kuki koşarken artık hep bere takmıyor. Gardıroptan ne seçtiysen koşarken de başında o duruyor; hiçbir şey seçmediysen başı açık.
+- Kurulum programıyla kurduysan Kuki sana haber verir: **Sağ tık → Güncelle**.
+
 ## 1.2.0'da yeni
 
-- **Yeni koşma animasyonu**: Kuki artık 8 karelik, bereli bir koşuyla koşuyor; sıçrarken havalanıyor. Gardıroptan bir aksesuar seçtiysen koşarken kendi beresi görünür, durunca aksesuarı geri gelir.
-- 1.1 sürümünü kurulum programıyla kurduysan Kuki sana haber verir: **Sağ tık → Güncelle**.
+- **Yeni koşma animasyonu**: Kuki 8 karelik yeni bir koşuyla koşuyor; sıçrarken havalanıyor.
 
 ## 1.1.1'de düzeltilen
 

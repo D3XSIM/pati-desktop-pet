@@ -54,13 +54,19 @@ func test_head_detection_and_accessory() -> void:
 	v.setup(pack, 3)
 	v.set_accessory("tac")
 	assert_true(v._acc != null and v._acc.visible)
-	# Koşma animasyonu kendi beresiyle çizildi (pet.json: "hat": true): taç gizlenir, durunca döner
-	assert_true(bool(pack.animations.walk.get("hat", false)), "walk kendi şapkasıyla çizildi")
+	# Koşma kareleri beresiz; her karenin baş noktası paketten gelir ve aksesuar koşarken de takılı kalır
 	assert_eq(int(pack.animations.walk.frames), 8, "8 karelik koşma")
+	var heads: Array = pack.animations.walk.heads
+	assert_eq(heads.size(), 8, "her karenin baş noktası var")
+	var points := SpritePetView.head_points(pack)
+	assert_eq(points["walk:0"], Vector3(float(heads[0][0]), float(heads[0][1]), 1.0))
+	assert_false(points.has("idle:0"), "baş noktası olmayan animasyonda baş pozdan bulunur")
 	v.play(&"walk")
-	assert_false(v._acc.visible, "koşarken aksesuar gizlenmeli")
+	assert_true(v._acc.visible, "koşarken aksesuar görünmeli")
+	var y_walk := v._acc.position.y
 	v.play(&"idle")
-	assert_true(v._acc.visible, "durunca aksesuar geri gelmeli")
+	assert_true(v._acc.visible, "durunca da aksesuar görünmeli")
+	assert_true(absf(v._acc.position.y - y_walk) > 0.0, "koşarken aksesuar koşu karesindeki başa göre yerleşir")
 	v.set_accessory("")
 	assert_true(v._acc == null, "çıkarılınca silinmeli")
 	v.set_accessory("olmayan")
