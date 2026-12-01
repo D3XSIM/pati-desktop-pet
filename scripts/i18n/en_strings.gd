@@ -723,4 +723,6 @@ const EN := {
 	# --- Noel kıyafeti
 	"Noel kıyafeti": "Christmas outfit",
 	"Kışın kendiliğinden giyinsin: Aralık'ta Noel kıyafeti, sonra bere (aksesuar seçili değilse)": "Dress up for winter automatically: Christmas outfit in December, then a beanie (if no accessory is chosen)",
+	# --- İnternet araması (brain.gd)
+	"Tahminim:": "My guess:",
 }

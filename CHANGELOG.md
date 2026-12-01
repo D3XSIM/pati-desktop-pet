@@ -17,6 +17,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) tabanlıdır 
 
 ### Değişti
 
+- **İnternette arama daha akıllı**: sorudaki "olacak", "da", "için" gibi kelimeler aramadan atılıyor; soruyla ilgisiz Wikipedia sonuçları eleniyor; bulamazsa daha kısa sorguyla ve İngilizce Wikipedia'da yeniden deneniyor. Türkçe harfsiz yazım da eşleşiyor ("odul" = "ödül"). Hiçbir şey bulunamazsa Kuki bunu söylüyor, tahmin ederse tahmin olduğunu belirtiyor.
 - Kuki'nin yana bakan utangaç oturuş pozu kaldırıldı: fareye bakarken, otururken, üzgünken ve sevgi gösterirken normal oturuş pozu kullanılıyor.
 
 ## [1.3.0] - 2026-12-01

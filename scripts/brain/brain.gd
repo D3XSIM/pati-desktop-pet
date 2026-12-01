@@ -508,6 +508,9 @@ func _after_reply(res: Dictionary, opts: Dictionary, user_text: String, feel: Di
 	if found.get("ok", false) and not WebSearch.reply_uses(found, parsed.reply, WebSearch.clean_query(user_text)):
 		parsed.reply = _search_reply(found)
 		parsed.action = "happy"
+	if found.get("ok", false) and not WebSearch.has_results(found) and not WebSearch.is_hedged(parsed.reply):
+		parsed.reply = (Lang.t("İnternette bununla ilgili bir şey bulamadım.") + " " + Lang.t("Tahminim:") + " " + parsed.reply).strip_edges() \
+			if not parsed.reply.is_empty() else Lang.t("İnternette bununla ilgili bir şey bulamadım.")
 	# Model araç gerektiren bir isteği aracı çağırmadan cevapladıysa (küçük modeller saati ya da
 	# hesabı uydurabiliyor) Pati işi kendisi yapar; modelin cevabı yanlışsa onunkini söyler.
 	var task_done := ""
@@ -576,8 +579,11 @@ func _chat_with_tools(system: String, messages: Array, opts: Dictionary, user_te
 		found = await WebSearch.search(self, WebSearch.clean_query(user_text))
 		tool_used.emit("web_search", WebSearch.summary(found))
 		var last: Dictionary = messages.back()
-		last["content"] = "%s\n\nSoru: %s\nYukarıdaki internet bilgisini kullanarak bu soruya 1-2 cümleyle, kendi sözlerinle cevap ver. Bilgide olmayanı uydurma." % [  # i18n-skip
-			WebSearch.as_context(found, 1 if not is_cloud() else WebSearch.MAX_RESULTS), user_text]
+		if WebSearch.has_results(found):
+			last["content"] = "%s\n\nSoru: %s\nYukarıdaki internet bilgisini kullanarak bu soruya 1-2 cümleyle, kendi sözlerinle cevap ver. Bilgide olmayanı uydurma." % [  # i18n-skip
+				WebSearch.as_context(found, 1 if not is_cloud() else WebSearch.MAX_RESULTS), user_text]
+		else:
+			last["content"] = "(İnternette bu soruyla ilgili bir şey bulunamadı.)\nSoru: %s\nKesin bilgin yoksa bulamadığını söyle. Bir tahminde bulunacaksan bunun tahmin olduğunu açıkça belirt; uydurma bilgiyi kesinmiş gibi söyleme." % user_text  # i18n-skip
 		searched = true
 	var native_search: bool = WebSearch.backend() == "claude" and preset().kind == "anthropic" and tools_enabled()
 	var offer := tools_enabled() and provider.supports_tools() and (is_cloud() or PetTools.needs_tools(user_text))

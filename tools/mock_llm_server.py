@@ -186,6 +186,18 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(SETUP_BYTES)
             return
+        if path.startswith("/wiki/") and path.endswith("/w/api.php"):   # Wikipedia API taklidi
+            from urllib.parse import parse_qs, urlparse
+            lang = path.split("/")[2]
+            qs = parse_qs(urlparse(self.path).query)
+            pages = []
+            if lang == "tr" and qs.get("titles", [""])[0].lower() == "oscar":
+                pages = [{"index": 0, "title": "Akademi Ödülleri", "fullurl": "https://tr.wikipedia.org/wiki/Akademi_%C3%96d%C3%BClleri",
+                          "extract": "Akademi Ödülleri ya da bilinen adıyla Oscar Ödülleri, her yıl Los Angeles'ta düzenlenen bir ödül törenidir."}]
+            elif lang == "tr" and "2029" in qs.get("gsrsearch", [""])[0]:
+                pages = [{"index": 1, "title": "2020'ler", "fullurl": "https://tr.wikipedia.org/wiki/2020%27ler",
+                          "extract": "2020'ler, 1 Ocak 2020'de başlayıp 31 Aralık 2029'da sona erecek on yıldır."}]
+            return self._send(200, {"batchcomplete": True, "query": {"pages": pages}} if pages else {"batchcomplete": True})
         if path == "/cal/test.ics":   # özel iCal adresi taklidi
             return self._send_text(200, TEST_ICS, "text/calendar; charset=utf-8")
         if path.startswith("/cal/"):
