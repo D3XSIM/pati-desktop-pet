@@ -103,3 +103,21 @@ func test_noel_outfit() -> void:
 	assert_eq(v.outfit, "")
 	assert_eq(String(v._sprite.animation), "idle", "çıkarınca normal poza döner")
 	v.queue_free()
+
+
+func test_noel_outfit_nane() -> void:
+	var pack := PackLoader.load_pack("nane")
+	var frames: SpriteFrames = pack.frames
+	for a in ["idle", "walk", "wave", "sleep", "sad", "think", "crouch", "talk", "look", "sit", "blink", "love"]:
+		assert_true(frames.has_animation("noel_" + a), "nane noel_" + a)
+	assert_eq(frames.get_frame_count("noel_walk"), 8)
+	var v := SpritePetView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(v)
+	v.setup(pack, 2)
+	v.set_accessory("noel")
+	v.play(&"walk")
+	assert_eq(String(v._sprite.animation), "noel_walk", "Nane de Noel kıyafetiyle koşar")
+	v.play(&"surprised")
+	assert_eq(String(v._sprite.animation), "surprised")
+	assert_true(v._acc.visible, "çizimi olmayan harekette şapka üstten")
+	v.queue_free()
