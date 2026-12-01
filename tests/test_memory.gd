@@ -169,3 +169,11 @@ func test_sessions_split_and_link() -> void:
 	assert_eq(m.search_sessions(all, "pamuk").size(), 2)
 	assert_true(PetMemory.session_label(NOW - 600, NOW).begins_with("Bugün"))
 	assert_true(PetMemory.session_label(NOW - DAY, NOW).begins_with("Dün"))
+
+
+func test_remind_is_not_recall() -> void:
+	assert_true(PetMemory.is_recall("Sana ne anlatmıştım, hatırlıyor musun?"))
+	assert_true(PetMemory.is_recall("Adımı hatırla"))
+	assert_false(PetMemory.is_recall("10 dakika sonra su içmeyi hatırlat"), "hatırlat = hatırlatıcı, hafıza sorusu değil")
+	assert_false(PetMemory.is_recall("Her gün 9'da ilacımı hatırlatır mısın"))
+	assert_false(PetMemory.is_recall("Hatırlatıcılarımı listele"))

@@ -15,10 +15,10 @@ func _init() -> void:
 	title = "Kuki izin istiyor"
 	size = Vector2i(500, 360)
 	min_size = Vector2i(380, 220)
-	transient = true
-	always_on_top = true
+	always_on_top = true     # (üstte duran pencere "transient" olamaz)
 	visible = false
-	wrap_controls = true
+	wrap_controls = false    # açıkken sarmalayan etiket pencereyi ekran boyunca uzatıyordu
+	unresizable = false
 	close_requested.connect(_answer.bind(false))
 
 	var root := UIHelpers.make_root(self)
@@ -52,7 +52,7 @@ func ask(question: String, details: PackedStringArray) -> void:
 	_question.text = question
 	_details.text = "\n".join(details)
 	_details.visible = not details.is_empty()
-	popup_centered()
+	popup_centered(Vector2i(500, 300 if details.is_empty() else 380))
 	_yes.grab_focus()
 
 

@@ -27,7 +27,7 @@ const EMOTION_TR := {"sad": "üzgündü", "happy": "mutluydu", "scared": "endiş
 
 ## Kendinden bahsettiği cümleler: yaş, şehir, okul, iş, sevdikleri, hayvanları, planları...
 const SELF_PATTERN := "(?i)(yaşındayım|yaşıyorum|oturuyorum|öğrenciyim|sınıf|okuyorum|okulum|çalışıyorum|mesleğim|işim|en sevdiğim|favori|sevmiyorum|nefret ediyorum|\\p{L}+(y[ıiuü]|[ıiuü]) (çok )?seviyorum|doğum günüm|yarın|haftaya|benim (bir )?\\p{L}+|\\p{L}+(ım|im|um|üm|m) var|\\p{L}+(ımın|imin|umun|ümün|mın|min|mun|mün|nın|nin) ad[ıi]|i live|my favorite|i have a|i'?m a)"
-const RECALL_PATTERN := "(?i)(hatırl|konuşmuştuk|demiştim|söylemiştim|anlatmıştım|bahsetmiştim|unuttun|remember|told you)"
+const RECALL_PATTERN := "(?i)(hatırl(?!at)|konuşmuştuk|demiştim|söylemiştim|anlatmıştım|bahsetmiştim|unuttun|remember|told you)"
 
 ## Arama yaparken yok sayılan sık kelimeler.
 const STOPWORDS := ["ben", "sen", "bir", "çok", "ama", "için", "gibi", "daha", "bunu", "şunu", "neden",

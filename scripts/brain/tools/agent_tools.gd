@@ -162,7 +162,7 @@ static func is_open_request(text: String) -> bool:
 
 ## Mesaj ajan araçlarından birine ihtiyaç duyuyor mu?
 static func is_agent_request(text: String) -> bool:
-	return is_open_request(text) or RegEx.create_from_string(AGENT_PATTERN).search(text) != null
+	return is_open_request(text) or not site_search(text).is_empty() or RegEx.create_from_string(AGENT_PATTERN).search(text) != null
 
 
 static func enabled() -> bool:
@@ -425,7 +425,10 @@ static func search_files(query: String, folder: String) -> Array:
 	for root: String in search_roots:
 		_scan(root, words, found, scanned, 0)
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.time) > int(b.time))
-	return found.slice(0, MAX_FIND)
+	found = found.slice(0, MAX_FIND)
+	for f: Dictionary in found:   # boyut yalnızca gösterilecek dosyalar için okunur
+		f.size = _size(str(f.path))
+	return found
 
 
 static func find_files(query: String, folder: String) -> Dictionary:
@@ -442,7 +445,9 @@ static func find_files(query: String, folder: String) -> Dictionary:
 
 
 static func _scan(dir_path: String, words: PackedStringArray, found: Array, scanned: Array, depth: int) -> void:
-	if depth > 3 or scanned[0] > MAX_SCAN:
+	# Sorgu boşsa ("en yeni dosyalar") yalnızca klasörün kendisine ve bir alt seviyeye bakılır:
+	# her dosyanın tarihini okumak yavaştır, içinde proje olan bir masaüstünde 30 saniye sürüyordu.
+	if depth > (1 if words.is_empty() else 3) or scanned[0] > MAX_SCAN:
 		return
 	var d := DirAccess.open(dir_path)
 	if d == null:
@@ -460,9 +465,9 @@ static func _scan(dir_path: String, words: PackedStringArray, found: Array, scan
 				break
 		if ok:
 			var full := dir_path + "/" + f
-			found.append({"path": full, "time": FileAccess.get_modified_time(full), "size": _size(full)})
+			found.append({"path": full, "time": FileAccess.get_modified_time(full), "size": 0})
 	for sub in d.get_directories():
-		if sub.begins_with(".") or sub in ["node_modules", "AppData", "$RECYCLE.BIN"]:
+		if sub.begins_with(".") or sub in ["node_modules", "AppData", "$RECYCLE.BIN", "__pycache__", "venv", "build", "dist"]:
 			continue
 		_scan(dir_path + "/" + sub, words, found, scanned, depth + 1)
 
@@ -757,6 +762,7 @@ static func _strip_object(s: String) -> String:
 	for w in [" uygulamasını", " uygulamasini", " programını", " programini", " sitesini", " klasörünü", " klasörümü", " videosunu", " şarkısını"]:  # i18n-skip
 		if t.to_lower().ends_with(w):
 			t = t.substr(0, t.length() - w.length())
+	t = RegEx.create_from_string("\\s+(?:[ıiuü]|y[ıiuü]|n[ıiuü])$").sub(t, "")   # "chrome u" → "chrome"
 	var m := RegEx.create_from_string("^(.+?)['’](?:[ıiuü]|y[ıiuü]|n[ıiuü]|[ıiuü]n[ıiuü])$").search(t)
 	if m != null:
 		return m.get_string(1).strip_edges()
@@ -776,7 +782,7 @@ static func _strip_object(s: String) -> String:
 
 ## Model bir iş yaptığını söylüyor mu? ("açtım", "düzenliyorum", "kaydettim"…)
 static func claims_action(reply: String) -> bool:
-	return RegEx.create_from_string("(?i)(a[çc]t[ıi]m|a[çc][ıi]ld[ıi]|a[çc][ıi]yorum|d[üu]zenl(edim|iyorum|endi)|kaydettim|kaydediyorum|yazd[ıi]m|yaz[ıi]yorum|ta[şs][ıi]d[ıi]m|ta[şs][ıi]yorum|buldum|ekledim|hallettim|tamamd[ıi]r)").search(tr_lower(reply)) != null  # i18n-skip
+	return RegEx.create_from_string("(?i)(a[çc]t[ıi]m|a[çc][ıi]ld[ıi]|a[çc][ıi]yorum|d[üu]zenl(edim|iyorum|endi)|kaydettim|kaydediyorum|yazd[ıi]m|yaz[ıi]yorum|ta[şs][ıi]d[ıi]m|ta[şs][ıi]yorum|buldum|ekledim|hallettim|tamamd[ıi]r|geri al[ıi]nd[ıi]|geri ald[ıi]m|sildim|kapatt[ıi]m|kapat[ıi]yorum)").search(tr_lower(reply)) != null  # i18n-skip
 
 
 ## Türkçe küçük harf: İ→i, I→ı (uzunluk değişmez; eşleşme yerleri asıl metinle aynı kalır).
@@ -831,7 +837,7 @@ static func _quick_step(brain: Node, step: String) -> String:
 	if not note.is_empty():
 		return note
 	# Klasör düzenle / geri al
-	if "geri al" in low and ("düzen" in low or "taşı" in low or "dosya" in low or "klasör" in low):  # i18n-skip
+	if "geri al" in low and ("düzen" in low or "taşı" in low or "dosya" in low or "klasör" in low or FileAccess.file_exists(UNDO_PATH)):  # i18n-skip
 		var u: Dictionary = await undo_organize(brain)
 		_emit(brain, "undo_organize", str(u.summary))
 		return str(u.summary)
@@ -844,6 +850,16 @@ static func _quick_step(brain: Node, step: String) -> String:
 			var o: Dictionary = await organize_folder(brain, label)
 			_emit(brain, "organize_folder", str(o.summary))
 			return str(o.summary)
+	# Sitede arama: "Google'da hava durumu ara", "YouTube'da kedi videosu ara"
+	var ss := site_search(step)
+	if not ss.is_empty():
+		var w: Dictionary = open_website(str(ss.site), str(ss.query), "")
+		_emit(brain, "open_website", str(w.summary))
+		return str(w.summary)
+	# "İndirilenlerdeki ders notları dosyasını aç": klasörü değil dosyayı bul ve aç
+	if is_open_request(step) and RegEx.create_from_string("(dosya|belge|\\.[a-z0-9]{2,4}(?![a-z0-9]))").search(low) != null \
+			and RegEx.create_from_string("(^|\\s)(https?://|www\\.)|\\.(com|org|net|io|tr)(?![a-z])").search(low) == null:
+		return _find_step(brain, step, low)
 	# Dosya bul (ve aç)
 	if RegEx.create_from_string("\\bbul").search(low) != null and RegEx.create_from_string("(dosya|belge|pdf|resim|foto|video|şarkı|müzik|\\.\\w{2,4}\\b)").search(low) != null:
 		return _find_step(brain, step, low)
@@ -854,6 +870,21 @@ static func _quick_step(brain: Node, step: String) -> String:
 			_emit(brain, "open", opened)
 		return opened
 	return ""
+
+
+## "Google'da hava durumu ara" → {site: "google", query: "hava durumu"} (site bilinmiyorsa {})
+static func site_search(text: String) -> Dictionary:
+	var t := text.strip_edges().trim_suffix("?").trim_suffix(".").trim_suffix("!")
+	for lead in ["kuki ", "nane ", "pati ", "lütfen "]:  # i18n-skip
+		if tr_lower(t).begins_with(lead):
+			t = t.substr(lead.length())
+	var m := RegEx.create_from_string("(?i)^([\\p{L}\\d.]+?)(?:['’]|\\s)?(?:da|de|ta|te)\\s+(.+?)\\s+(?:ara\\S*|arat\\S*|bak\\S*)(?:\\s+m[ıi]s[ıi]n)?$").search(t)
+	if m == null:
+		return {}
+	var site := tr_lower(m.get_string(1)).trim_suffix(".com")
+	if not SITES.has(site):
+		return {}
+	return {"site": site, "query": m.get_string(2).strip_edges()}
 
 
 ## Metinde geçen kullanıcı klasörü ("indirilenler'deki" → İndirilenler)
@@ -867,7 +898,7 @@ static func _label_in(low: String) -> String:
 
 const FIND_STOP := ["bul", "bulur", "bulsana", "bulabilir", "musun", "misin", "mısın", "ve", "aç", "açar", "açsana", "son", "en",  # i18n-skip
 	"bana", "benim", "kuki", "nane", "pati", "dosya", "dosyası", "dosyasını", "dosyayı", "dosyaları", "dosyalarını", "belgesini",  # i18n-skip
-	"belgeyi", "klasöründeki", "lütfen", "bir", "şu", "o", "indirdiğim", "deki", "daki", "teki", "taki"]  # i18n-skip
+	"belgeyi", "klasöründeki", "klasörü", "klasörünü", "açar", "açsana", "mısın", "mısınız", "lütfen", "bir", "şu", "o", "indirdiğim", "deki", "daki", "teki", "taki"]  # i18n-skip
 
 
 static func _find_step(brain: Node, step: String, low: String) -> String:
