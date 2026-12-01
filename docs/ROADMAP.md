@@ -33,7 +33,7 @@ Her iş kendi branch'inde yapılır (`feature/...`), Pull Request ile birleştir
 - [x] Büyük görselleri temiz piksel art'a çeviren araç (`tools/pixel_art_import.py`)
 - [x] Arka plan uygulaması (Windows'ta görev çubuğunda görünmez)
 - [x] CI (testler) + Release (Windows / Linux / macOS) iş akışları
-- [x] README için animasyonlu demo (`tools/make_demo.py`)
+- [x] README için animasyonlu demo (`tools/make_demo.py`) ve vitrin GIF + paylaşım görseli (`tools/make_showcase.py`)
 - [x] GitHub etiket / milestone / issue betiği (`tools/github_setup.py`)
 - [x] GitHub deposu, ilk commit, etiketler, milestone'lar ve issue'lar
 - [ ] Gerçek bir yerel modelle (LM Studio) elle test — #1

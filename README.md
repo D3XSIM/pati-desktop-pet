@@ -7,6 +7,12 @@
 Arka planda çalışır (görev çubuğunu kirletmez), ekranın köşesinde yürür, zıplar, uyur, acıkır. İstersen **kendi bilgisayarındaki modelle**
 (LM Studio, llama.cpp…) ya da **kendi API anahtarınla** (OpenAI, Claude, Gemini…) seninle sohbet eder.
 
+![Kuki ve Nane masaüstünde](docs/images/showcase.gif)
+
+*A pixel-art desktop pet that lives on your screen, chats with **your own local LLM** (LM Studio, llama.cpp) or API key, and can open apps, sites and files for you. Free, open source, works offline. [English ↓](#english)*
+
+[![İndir / Download](https://img.shields.io/github/v/release/D3XSIM/pati-desktop-pet?label=%C4%B0ndir%20%2F%20Download&style=for-the-badge&color=f0a040)](../../releases/latest)
+
 ![Kuki ve Nane](docs/images/demo.png)
 
 | Kuki | Nane |
@@ -20,6 +26,7 @@ Arka planda çalışır (görev çubuğunu kirletmez), ekranın köşesinde yür
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 ![Godot 4](https://img.shields.io/badge/Godot-4.7-478cbf?logo=godotengine&logoColor=white)
 ![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)
+![GitHub stars](https://img.shields.io/github/stars/D3XSIM/pati-desktop-pet?style=social)
 
 [Özellikler](#özellikler) · [Kurulum](#kurulum) · [Modelini bağla](#yapay-zekâ-kendi-modelini-bağla) · [Kendi karakterin](#kendi-karakterini-yap) · [Geliştirme](#geliştirme) · [English](#english)
 
@@ -162,6 +169,8 @@ Kod [MIT](LICENSE). Yerleşik karakterler (`packs/`) CC0: dilediğin gibi kullan
 - Only the pet itself is clickable; the rest of the screen stays usable.
 - Add your own characters: a pixel-art sprite sheet + `pet.json`, or a 3D voxel model ([format](docs/pet-pack-format.md)).
 - Built with Godot 4 and GDScript. MIT licensed.
+
+If you like Pati, a ⭐ on GitHub helps a lot!
 
 **Install:** on Windows, download `Pati-vX.Y.Z-windows-setup.exe` from [Releases](../../releases) (no admin rights needed; it adds a Start menu shortcut and updates itself via right-click → Update). Zips for Windows, Linux and macOS are there too.
 
