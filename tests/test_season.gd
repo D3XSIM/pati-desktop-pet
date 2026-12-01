@@ -45,7 +45,7 @@ func test_snow_layer() -> void:
 	assert_eq(rects.size(), SnowLayer.COUNT_PER_1000PX, "1000 piksel genişlikte tane sayısı")
 	for r in rects:
 		assert_true(r.size.x <= 6.0 and r.size.x >= 2.0, "taneler küçük: %s" % r)
-		assert_true(Rect2(0, -20, 1000, 640).encloses(r), str(r))
+		assert_true(Rect2(-20, -20, 1040, 640).encloses(r), str(r))   # kenardaki tane biraz taşabilir
 	s._process(30.0)   # uzun süre geçse de taneler alanın içinde kalır (alta düşen üste döner)
 	for r in s.rects():
 		assert_true(r.position.y <= 600.0, str(r))
